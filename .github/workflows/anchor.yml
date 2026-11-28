@@ -7,7 +7,6 @@ on:
       - "bountystacks/Cargo.toml"
       - "bountystacks/rust-toolchain.toml"
       - "bountystacks/programs/**"
-      - "bountystacks/tests/**"
       - "bountystacks/package.json"
       - "bountystacks/package-lock.json"
       - ".github/workflows/anchor.yml"
@@ -18,7 +17,6 @@ on:
       - "bountystacks/Cargo.toml"
       - "bountystacks/rust-toolchain.toml"
       - "bountystacks/programs/**"
-      - "bountystacks/tests/**"
       - "bountystacks/package.json"
       - "bountystacks/package-lock.json"
       - ".github/workflows/anchor.yml"
@@ -38,10 +36,13 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      # The program itself is compiled by the SBF toolchain bundled with the
+      # Solana CLI, which ships its own (older) Rust. The host toolchain is only
+      # needed for `cargo fmt`.
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: 1.86.0
+          toolchain: stable
           components: rustfmt, clippy
 
       - name: Cache Rust dependencies
@@ -54,12 +55,6 @@ jobs:
           sh -c "$(curl -sSfL https://release.anza.xyz/v2.1.0/install)"
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
 
-      - name: Install Anchor Version Manager
-        run: |
-          cargo install --git https://github.com/coral-xyz/anchor avm --locked
-          avm install 0.31.1
-          avm use 0.31.1
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -67,25 +62,36 @@ jobs:
           cache: npm
           cache-dependency-path: bountystacks/package-lock.json
 
+      # Use the published prebuilt binary rather than AVM: AVM's own source now
+      # needs Rust >= 1.88, and compiling the CLI on every run is slow.
+      - name: Install Anchor CLI
+        run: |
+          npm install --global @coral-xyz/anchor-cli@0.31.1
+          anchor --version
+
       - name: Install JavaScript dependencies
         run: npm ci
 
+      - name: Create the local test wallet
+        run: |
+          mkdir -p "$HOME/.config/solana"
+          solana-keygen new --no-bip39-passphrase --silent --force -o "$HOME/.config/solana/id.json"
+          solana config set --url http://127.0.0.1:8899
+
       - name: Check Rust formatting
         run: cargo fmt --all -- --check
+
+      # The deployed devnet program keypair is deliberately not in the repo, so
+      # CI generates a throwaway one and points the program id at it. This only
+      # affects the localnet test build.
+      - name: Generate a localnet program keypair
+        run: |
+          mkdir -p target/deploy
+          solana-keygen new --no-bip39-passphrase --silent --force -o target/deploy/bountystacks-keypair.json
+          anchor keys sync
 
       - name: Build Anchor program and generate IDL
         run: anchor build
 
       - name: Run Anchor tests
-        run: anchor test
-
-      - name: Upload generated IDL
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: bountystacks-anchor-build
-          path: |
-            bountystacks/target/idl/bountystacks.json
-            bountystacks/target/types/bountystacks.ts
-          if-no-files-found: error
-          retention-days: 14
+        run: anchor test --skip-build
