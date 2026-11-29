@@ -88,19 +88,30 @@ jobs:
         run: cargo fmt --all -- --check
 
       # The deployed devnet program keypair is deliberately not in the repo, so
-      # CI generates a throwaway one and points the program id at it. This only
-      # affects the localnet test build.
-      - name: Generate a localnet program keypair
+      # CI generates a throwaway one and points every declaration at it.
+      # `anchor keys sync` is not used: it rewrites Anchor.toml but leaves the
+      # [programs.localnet] entry stale, so the deployed program and the client
+      # end up with different ids (DeclaredProgramIdMismatch).
+      - name: Point the program id at a throwaway localnet keypair
         run: |
           mkdir -p target/deploy
           solana-keygen new --no-bip39-passphrase --silent --force -o target/deploy/bountystacks-keypair.json
-          anchor keys sync
+          PROGRAM_ID="$(solana-keygen pubkey target/deploy/bountystacks-keypair.json)"
+          echo "PROGRAM_ID=$PROGRAM_ID" >> "$GITHUB_ENV"
+          echo "localnet program id: $PROGRAM_ID"
+          sed -i "s/^bountystacks = .*/bountystacks = \"$PROGRAM_ID\"/" Anchor.toml
+          sed -i "s/^declare_id!(\".*\");/declare_id!(\"$PROGRAM_ID\");/" programs/bountystacks/src/lib.rs
+          grep '^bountystacks' Anchor.toml
+          grep declare_id programs/bountystacks/src/lib.rs
 
       - name: Build Anchor program and generate IDL
         run: |
           anchor build
           test -f target/deploy/bountystacks.so
           test -f target/idl/bountystacks.json
+          IDL_ID="$(node -e "process.stdout.write(require('./target/idl/bountystacks.json').address)")"
+          echo "IDL address: $IDL_ID"
+          test "$IDL_ID" = "$PROGRAM_ID"
 
       - name: Run Anchor tests
         run: anchor test --skip-build
