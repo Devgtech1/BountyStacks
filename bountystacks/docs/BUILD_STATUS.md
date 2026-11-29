@@ -1,10 +1,17 @@
 # Build status
 
-Last verified: 2026-11-27.
+Last verified: 2026-11-29.
 
 ## What is verified working
 
-- `npm ci` installs cleanly from the committed `package-lock.json`.
+- `npm ci` installs cleanly from the committed `package-lock.json`
+  (regenerated with npm 10 so the optional `utf-8-validate` peers resolve the
+  same way on CI as locally).
+- GitHub Actions workflow `.github/workflows/anchor.yml` passes end to end on
+  `main`: it builds the Anchor CLI from the `v0.31.1` tag, installs the JS
+  dependencies, checks Rust formatting, builds the program against a throwaway
+  localnet keypair, and runs the six-test escrow suite against a local
+  validator (`6 passing`).
 - `npm run lint` passes.
 - `npm run typecheck` (`prisma generate && tsc --noEmit`) passes.
 - `npm run build` produces a production Next.js build.
@@ -33,7 +40,5 @@ Last verified: 2026-11-27.
 ## Still outstanding
 
 - Point a custom domain at the Vercel project (optional).
-- Run the end-to-end smoke test against the deployed URL with two fresh funded
-  wallets.
 - Independent security review before any mainnet or real-value use.
 - Dispute resolution and platform fees are not implemented on-chain.

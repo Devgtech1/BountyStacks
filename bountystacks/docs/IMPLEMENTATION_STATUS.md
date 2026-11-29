@@ -8,6 +8,8 @@ implementation or an independent review.
 - PostgreSQL/Prisma schema applied to a hosted Supabase PostgreSQL database and
   to a local PostgreSQL 16 instance.
 - `npm ci`, `npm run lint`, `npm run typecheck` and `npm run build` pass.
+- The GitHub Actions workflow builds the Anchor program and runs the six-test
+  escrow suite against a local validator on every push to `main`.
 - The Anchor program compiles with the Solana SBF toolchain and is deployed to
   devnet at `5n4acPr6EXFp1USWDxAtk3Fqiex9tsLa7yTK8wjHz4yg`.
 - Browser transaction builders for `create_task`, `submit_solution`,

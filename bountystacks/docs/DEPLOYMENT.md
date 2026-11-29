@@ -44,8 +44,17 @@ rustup toolchain install 1.86.0   # host toolchain for Anchor itself
 
 ```bash
 cd bountystacks
-anchor keys sync          # writes the generated program id into lib.rs and Anchor.toml
+anchor keys sync          # writes the generated program id into lib.rs
 anchor build              # -> target/deploy/bountystacks.so + target/idl/bountystacks.json
+```
+
+`anchor keys sync` also rewrites the `[programs.devnet]` entry in
+`Anchor.toml`, but it can leave `[programs.localnet]` at the old id. If
+`anchor test` then fails with `DeclaredProgramIdMismatch`, set the localnet
+entry to the new keypair's pubkey by hand:
+
+```bash
+solana-keygen pubkey target/deploy/bountystacks-keypair.json
 ```
 
 **Important:** the SBF toolchain ships Rust 1.79, which cannot compile crates
