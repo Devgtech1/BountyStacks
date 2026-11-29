@@ -63,11 +63,15 @@ jobs:
           cache-dependency-path: bountystacks/package-lock.json
 
       # Use the published prebuilt binary rather than AVM: AVM's own source now
-      # needs Rust >= 1.88, and compiling the CLI on every run is slow.
+      # needs Rust >= 1.88, and compiling the CLI on every run is slow. The
+      # tarball loses the executable bit, and its JS wrapper silently falls back
+      # to an empty PATH entry, so restore the bit and prove the binary runs.
       - name: Install Anchor CLI
         run: |
           npm install --global @coral-xyz/anchor-cli@0.31.1
+          chmod +x "$(npm root -g)/@coral-xyz/anchor-cli/anchor"
           anchor --version
+          anchor --version | grep -q 'anchor-cli'
 
       - name: Install JavaScript dependencies
         run: npm ci
@@ -91,7 +95,10 @@ jobs:
           anchor keys sync
 
       - name: Build Anchor program and generate IDL
-        run: anchor build
+        run: |
+          anchor build
+          test -f target/deploy/bountystacks.so
+          test -f target/idl/bountystacks.json
 
       - name: Run Anchor tests
         run: anchor test --skip-build
