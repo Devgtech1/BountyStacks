@@ -62,16 +62,18 @@ jobs:
           cache: npm
           cache-dependency-path: bountystacks/package-lock.json
 
-      # Use the published prebuilt binary rather than AVM: AVM's own source now
-      # needs Rust >= 1.88, and compiling the CLI on every run is slow. The
-      # tarball loses the executable bit, and its JS wrapper silently falls back
-      # to an empty PATH entry, so restore the bit and prove the binary runs.
+      # Build the CLI from the exact tag instead of AVM (AVM's own source now
+      # needs Rust >= 1.88) or the deprecated npm package (it ships the wrong
+      # binary version). RUSTUP_TOOLCHAIN overrides the program's 1.86 pin for
+      # this host-side build only; the program still compiles with the SBF
+      # toolchain bundled in the Solana CLI.
       - name: Install Anchor CLI
+        env:
+          RUSTUP_TOOLCHAIN: stable
         run: |
-          npm install --global @coral-xyz/anchor-cli@0.31.1
-          chmod +x "$(npm root -g)/@coral-xyz/anchor-cli/anchor"
+          cargo install --git https://github.com/coral-xyz/anchor --tag v0.31.1 anchor-cli --locked
           anchor --version
-          anchor --version | grep -q 'anchor-cli'
+          anchor --version | grep -q 'anchor-cli 0.31.1'
 
       - name: Install JavaScript dependencies
         run: npm ci
