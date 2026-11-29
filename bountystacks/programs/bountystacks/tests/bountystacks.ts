@@ -213,7 +213,7 @@ describe('BountyStacks escrow lifecycle', () => {
       .rpc();
 
     const account = await program.account.task.fetch(task);
-    assert.equal(account.status.refunded, {});
+    assert.deepEqual(account.status, { refunded: {} });
   });
 
   it('prevents a refund after a contributor has submitted work', async () => {
