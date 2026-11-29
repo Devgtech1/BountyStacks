@@ -7,7 +7,6 @@ on:
       - "bountystacks/Cargo.toml"
       - "bountystacks/rust-toolchain.toml"
       - "bountystacks/programs/**"
-      - "bountystacks/tests/**"
       - "bountystacks/package.json"
       - "bountystacks/package-lock.json"
       - ".github/workflows/anchor.yml"
@@ -18,7 +17,6 @@ on:
       - "bountystacks/Cargo.toml"
       - "bountystacks/rust-toolchain.toml"
       - "bountystacks/programs/**"
-      - "bountystacks/tests/**"
       - "bountystacks/package.json"
       - "bountystacks/package-lock.json"
       - ".github/workflows/anchor.yml"
@@ -38,10 +36,13 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      # The program itself is compiled by the SBF toolchain bundled with the
+      # Solana CLI, which ships its own (older) Rust. The host toolchain is only
+      # needed for `cargo fmt`.
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: 1.86.0
+          toolchain: stable
           components: rustfmt, clippy
 
       - name: Cache Rust dependencies
@@ -54,12 +55,6 @@ jobs:
           sh -c "$(curl -sSfL https://release.anza.xyz/v2.1.0/install)"
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
 
-      - name: Install Anchor Version Manager
-        run: |
-          cargo install --git https://github.com/coral-xyz/anchor avm --locked
-          avm install 0.31.1
-          avm use 0.31.1
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -67,25 +62,56 @@ jobs:
           cache: npm
           cache-dependency-path: bountystacks/package-lock.json
 
+      # Build the CLI from the exact tag instead of AVM (AVM's own source now
+      # needs Rust >= 1.88) or the deprecated npm package (it ships the wrong
+      # binary version). RUSTUP_TOOLCHAIN overrides the program's 1.86 pin for
+      # this host-side build only; the program still compiles with the SBF
+      # toolchain bundled in the Solana CLI.
+      - name: Install Anchor CLI
+        env:
+          RUSTUP_TOOLCHAIN: stable
+        run: |
+          cargo install --git https://github.com/coral-xyz/anchor --tag v0.31.1 anchor-cli --locked
+          anchor --version
+          anchor --version | grep -q 'anchor-cli 0.31.1'
+
       - name: Install JavaScript dependencies
         run: npm ci
+
+      - name: Create the local test wallet
+        run: |
+          mkdir -p "$HOME/.config/solana"
+          solana-keygen new --no-bip39-passphrase --silent --force -o "$HOME/.config/solana/id.json"
+          solana config set --url http://127.0.0.1:8899
 
       - name: Check Rust formatting
         run: cargo fmt --all -- --check
 
+      # The deployed devnet program keypair is deliberately not in the repo, so
+      # CI generates a throwaway one and points every declaration at it.
+      # `anchor keys sync` is not used: it rewrites Anchor.toml but leaves the
+      # [programs.localnet] entry stale, so the deployed program and the client
+      # end up with different ids (DeclaredProgramIdMismatch).
+      - name: Point the program id at a throwaway localnet keypair
+        run: |
+          mkdir -p target/deploy
+          solana-keygen new --no-bip39-passphrase --silent --force -o target/deploy/bountystacks-keypair.json
+          PROGRAM_ID="$(solana-keygen pubkey target/deploy/bountystacks-keypair.json)"
+          echo "PROGRAM_ID=$PROGRAM_ID" >> "$GITHUB_ENV"
+          echo "localnet program id: $PROGRAM_ID"
+          sed -i "s/^bountystacks = .*/bountystacks = \"$PROGRAM_ID\"/" Anchor.toml
+          sed -i "s/^declare_id!(\".*\");/declare_id!(\"$PROGRAM_ID\");/" programs/bountystacks/src/lib.rs
+          grep '^bountystacks' Anchor.toml
+          grep declare_id programs/bountystacks/src/lib.rs
+
       - name: Build Anchor program and generate IDL
-        run: anchor build
+        run: |
+          anchor build
+          test -f target/deploy/bountystacks.so
+          test -f target/idl/bountystacks.json
+          IDL_ID="$(node -e "process.stdout.write(require('./target/idl/bountystacks.json').address)")"
+          echo "IDL address: $IDL_ID"
+          test "$IDL_ID" = "$PROGRAM_ID"
 
       - name: Run Anchor tests
-        run: anchor test
-
-      - name: Upload generated IDL
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: bountystacks-anchor-build
-          path: |
-            bountystacks/target/idl/bountystacks.json
-            bountystacks/target/types/bountystacks.ts
-          if-no-files-found: error
-          retention-days: 14
+        run: anchor test --skip-build

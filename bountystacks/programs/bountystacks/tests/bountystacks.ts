@@ -5,6 +5,7 @@ import {
   Keypair,
   LAMPORTS_PER_SOL,
   PublicKey,
+  SYSVAR_CLOCK_PUBKEY,
   SystemProgram,
 } from '@solana/web3.js';
 import { strict as assert } from 'assert';
@@ -79,6 +80,26 @@ describe('BountyStacks escrow lifecycle', () => {
         `Expected ${expectedText}, received: ${message}`,
       );
     }
+  }
+
+  /**
+   * Wait until the validator's clock passes the task deadline. A fixed sleep is
+   * flaky because the local validator's clock drifts from wall-clock time.
+   */
+  async function waitUntilExpired(task: PublicKey): Promise<void> {
+    const account = await program.account.task.fetch(task);
+    const deadline = account.deadline.toNumber();
+
+    for (let attempt = 0; attempt < 120; attempt += 1) {
+      const info = await provider.connection.getAccountInfo(SYSVAR_CLOCK_PUBKEY);
+      if (info && info.data.length >= 40) {
+        const unixTimestamp = Number(info.data.readBigInt64LE(32));
+        if (unixTimestamp > deadline) return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+
+    throw new Error('The validator clock did not pass the task deadline.');
   }
 
   before(async () => {
@@ -183,8 +204,8 @@ describe('BountyStacks escrow lifecycle', () => {
 
   it('refunds an expired task when no contributor submitted', async () => {
     const id = taskId();
-    const task = await createTask(id, 2);
-    await new Promise((resolve) => setTimeout(resolve, 3000));
+    const task = await createTask(id, 5);
+    await waitUntilExpired(task);
 
     await program.methods
       .refundExpiredTask()
@@ -192,12 +213,12 @@ describe('BountyStacks escrow lifecycle', () => {
       .rpc();
 
     const account = await program.account.task.fetch(task);
-    assert.equal(account.status.refunded, {});
+    assert.deepEqual(account.status, { refunded: {} });
   });
 
   it('prevents a refund after a contributor has submitted work', async () => {
     const id = taskId();
-    const task = await createTask(id, 2);
+    const task = await createTask(id, 5);
     const submission = submissionPda(task, contributor.publicKey);
 
     await program.methods
@@ -211,7 +232,7 @@ describe('BountyStacks escrow lifecycle', () => {
       .signers([contributor])
       .rpc();
 
-    await new Promise((resolve) => setTimeout(resolve, 3000));
+    await waitUntilExpired(task);
     await expectFailure(
       program.methods.refundExpiredTask().accounts({ creator, task }).rpc(),
       'SubmissionsExist',
@@ -220,8 +241,8 @@ describe('BountyStacks escrow lifecycle', () => {
 
   it('rejects an expiry refund signed by a wallet other than the creator', async () => {
     const id = taskId();
-    const task = await createTask(id, 2);
-    await new Promise((resolve) => setTimeout(resolve, 3000));
+    const task = await createTask(id, 5);
+    await waitUntilExpired(task);
 
     await expectFailure(
       program.methods
