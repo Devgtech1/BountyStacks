@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>BountyStacks — clickable prototype</title>
+<meta name="description" content="A job board where you're paid in dollars, not in a coin. Clickable design prototype.">
+<style>
+  :root{
+    --ink:#0c1116; --ink2:#2a333d; --muted:#5d6875; --faint:#8d98a6;
+    --line:#e3e8e5; --line2:#eef2f0; --bg:#eaf0ec; --card:#fff;
+    --green:#0f7b4f; --green2:#0a5b3a; --soft:#e8f6ee; --softline:#c3e7d4;
+    --amber:#875200; --ambersoft:#fff3dc; --amberline:#f0d9ae;
+    --r:18px; --shadow:0 1px 2px rgba(12,17,22,.05),0 10px 30px -18px rgba(12,17,22,.35);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--bg);color:var(--ink);
+    font:400 15px/1.5 ui-sans-serif,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;
+  }
+  button,input,textarea{font:inherit;color:inherit}
+  button{cursor:pointer;border:0;background:none}
+
+  /* ---------- stage / shell ---------- */
+  .topbar{
+    position:sticky;top:0;z-index:40;background:rgba(255,255,255,.9);backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:10px 16px;
+  }
+  .brand{display:flex;align-items:center;gap:8px;font-weight:750;letter-spacing:-.02em;font-size:15px}
+  .brand i{width:22px;height:22px;border-radius:7px;background:var(--green);color:#fff;display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:800}
+  .pill{font-size:10.5px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--amber);background:var(--ambersoft);border:1px solid var(--amberline);border-radius:999px;padding:3px 8px;white-space:nowrap}
+  .grow{flex:1}
+  .ghost{font-size:12.5px;font-weight:600;color:var(--muted);padding:7px 9px;border-radius:9px}
+  .ghost:hover{background:#f2f5f3;color:var(--ink)}
+
+  .shell{max-width:480px;margin:0 auto;background:var(--card);min-height:calc(100dvh - 49px);display:flex;flex-direction:column}
+  @media(min-width:760px){
+    .shell{min-height:0;height:calc(100dvh - 49px - 40px);margin:20px auto;border-radius:26px;border:1px solid #dbe3de;box-shadow:0 30px 80px -40px rgba(12,17,22,.45),0 2px 10px rgba(12,17,22,.08);overflow:hidden}
+    body{background:radial-gradient(900px 500px at 50% -10%,#dfeae3,#eaf0ec 60%)}
+  }
+  .screen{flex:1;overflow-y:auto;overscroll-behavior:contain}
+  .pad{padding:14px 18px 26px}
+
+  /* ---------- shared bits ---------- */
+  .row{display:flex;align-items:center;gap:10px}
+  .between{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .h1{font-size:26px;line-height:1.12;letter-spacing:-.032em;font-weight:760;margin:0 0 6px}
+  .h2{font-size:20px;line-height:1.2;letter-spacing:-.024em;font-weight:720;margin:0 0 6px}
+  .lead{font-size:14px;color:var(--muted);margin:0}
+  .kicker{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:var(--green)}
+  .muted{color:var(--muted)}
+  .small{font-size:12.5px}
+  .tiny{font-size:11.5px;color:var(--faint);line-height:1.45}
+  .big{font-size:46px;font-weight:780;letter-spacing:-.05em;line-height:1;font-variant-numeric:tabular-nums}
+
+  .appbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0 14px}
+  .avatar{width:30px;height:30px;border-radius:999px;background:var(--soft);color:var(--green2);border:1px solid var(--softline);display:grid;place-items:center;font-size:11px;font-weight:750;flex:none}
+  .back{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--muted);padding:6px 8px 6px 0}
+
+  .chips{display:flex;gap:7px;overflow-x:auto;padding:2px 18px 12px;margin:0 -18px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:none;font-size:12.5px;font-weight:600;color:var(--ink2);background:#fff;border:1px solid var(--line);border-radius:999px;padding:8px 13px;white-space:nowrap;transition:.12s}
+  .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+  .task{width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:11px;box-shadow:var(--shadow);display:block;transition:transform .12s,border-color .12s}
+  .task:active{transform:scale(.99);border-color:#cfd9d3}
+  .task .meta{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--faint);margin-bottom:7px}
+  .task h3{margin:0 0 10px;font-size:15.5px;line-height:1.28;letter-spacing:-.012em;font-weight:660}
+  .price{display:flex;align-items:baseline;gap:8px;margin-bottom:9px}
+  .price b{font-size:25px;font-weight:760;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+  .price span{font-size:11.5px;color:var(--faint)}
+  .lock{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:650;color:var(--green2);background:var(--soft);border:1px solid var(--softline);border-radius:999px;padding:4px 9px}
+
+  .btn{display:block;width:100%;border-radius:14px;padding:15px 18px;font-size:15px;font-weight:680;text-align:center;background:var(--green);color:#fff;transition:.12s}
+  .btn:active{transform:scale(.985);background:var(--green2)}
+  .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  .btn.ghost:active{background:#f5f8f6}
+  .btn.sm{padding:11px 14px;font-size:13.5px;border-radius:11px}
+  .btn[disabled]{opacity:.45;pointer-events:none}
+  .btnrow{display:flex;gap:9px}
+  .sticky-cta{position:sticky;bottom:0;background:linear-gradient(#fff0,#fff 26%);padding:14px 18px 18px;border-top:1px solid var(--line2)}
+
+  .field{display:block;border:1px solid var(--line);border-radius:14px;background:#fff;padding:12px 14px;margin-bottom:11px}
+  .field .lab{display:block;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;color:var(--faint);margin-bottom:4px}
+  input.inp{width:100%;border:0;outline:0;background:transparent;font-size:15.5px;font-weight:600;padding:0}
+  input.inp::placeholder{color:#a9b3be;font-weight:500}
+
+  .money{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:16px;padding:12px 15px;margin-bottom:10px;background:#fff}
+  .money b{font-size:30px;font-weight:760;letter-spacing:-.035em;color:var(--ink)}
+  .money input{width:100%;border:0;outline:0;background:transparent;font-size:30px;font-weight:760;letter-spacing:-.035em}
+  .presets{display:flex;gap:8px;margin-bottom:14px}
+  .preset{flex:1;border:1px solid var(--line);border-radius:11px;padding:9px 0;font-size:12.5px;font-weight:650;color:var(--ink2);background:#fff}
+  .preset.on{border-color:var(--green);background:var(--soft);color:var(--green2)}
+
+  .note{background:var(--soft);border:1px solid var(--softline);border-radius:14px;padding:12px 13px;font-size:12.5px;line-height:1.5;color:var(--green2)}
+  .warn{background:var(--ambersoft);border:1px solid var(--amberline);border-radius:14px;padding:12px 13px;font-size:12.5px;line-height:1.5;color:var(--amber)}
+  .note b,.warn b{font-weight:700}
+
+  .toggle{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:14px;padding:12px 13px;margin-bottom:11px;background:#fff;width:100%;text-align:left}
+  .toggle .sw{width:42px;height:25px;border-radius:999px;background:#d8dfda;position:relative;flex:none;transition:.16s}
+  .toggle .sw::after{content:"";position:absolute;top:2.5px;left:2.5px;width:20px;height:20px;border-radius:999px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:.16s}
+  .toggle.on .sw{background:var(--green)}
+  .toggle.on .sw::after{left:19.5px}
+
+  .steps{display:flex;gap:5px;margin-bottom:18px}
+  .steps i{flex:1;height:3px;border-radius:2px;background:var(--line)}
+  .steps i.on{background:var(--green)}
+
+  .receipt{border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow);background:#fff}
+  .receipt .head{background:var(--soft);border-bottom:1px solid var(--softline);text-align:center;padding:20px 16px 18px}
+  .ok{width:36px;height:36px;border-radius:999px;background:var(--green);color:#fff;display:grid;place-items:center;margin:0 auto 9px;font-size:17px}
+  .receipt .head .lbl{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;font-weight:750;color:var(--green2)}
+  .receipt .rows{padding:6px 16px 12px}
+  .r{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px dashed var(--line2);font-size:13px}
+  .r:last-child{border-bottom:0}
+  .r span{color:var(--muted)}
+  .r b{font-weight:650;font-variant-numeric:tabular-nums;text-align:right}
+  .r b.good{color:var(--green2)}
+
+  .tabbar{display:flex;border-top:1px solid var(--line);background:#fff;padding:8px 4px 10px;position:sticky;bottom:0}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10.5px;font-weight:650;color:var(--faint);padding:4px 0}
+  .tab .ic{width:20px;height:20px;border-radius:6px;background:#e9efeb}
+  .tab.on{color:var(--green2)}
+  .tab.on .ic{background:var(--green)}
+
+  .cg{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:var(--faint);margin-top:12px}
+  .cg i{width:9px;height:9px;border-radius:3px;background:var(--green);display:inline-block}
+
+  .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:var(--ink);color:#fff;font-size:13px;font-weight:550;padding:11px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:.2s;z-index:90;max-width:88vw;text-align:center}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  ul.clean{margin:0 0 16px;padding-left:18px;font-size:13.5px;line-height:1.7;color:var(--ink2)}
+  .divider{height:1px;background:var(--line2);margin:16px 0}
+  .sheet{animation:up .18s ease-out}
+  @keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand"><i>B</i> BountyStacks</div>
+  <span class="pill">Prototype</span>
+  <div class="grow"></div>
+  <button class="ghost" data-act="about">How it works</button>
+  <button class="ghost" data-act="reset">Reset</button>
+</div>
+
+<div class="shell"><div class="screen" id="app"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ------------------------------------------------------------------
+   BountyStacks — clickable design prototype
+   Fake data. No wallets. No money moves. Prices are illustrative.
+------------------------------------------------------------------ */
+
+const P0 = 71.20;          // illustrative SOL price, held constant for the demo
+const CUSHION = 0.12;      // 12% price protection
+const PAYOUT_PRICE = 66.00; // simulated price at payout (a 7.3% drop)
+
+const TASKS = [
+  { id:1, cat:'Design',  title:'Design a logo for my coffee shop', usd:250, due:'closes in 2 days', by:"Maria's Coffee", rating:'4.9',
+    brief:['A square logo with the shop name','Two versions: light and dark','PNG + the editable file'] },
+  { id:2, cat:'Writing', title:'Write 5 product descriptions', usd:40, due:'closes today', by:'Fern & Field', rating:'4.8',
+    brief:['5 products, ~80 words each','Friendly, not salesy','Plain text or Google Doc'] },
+  { id:3, cat:'Code',    title:'Fix a bug in my Shopify checkout', usd:120, due:'closes in 5 days', by:'Kite Supply', rating:'4.7',
+    brief:['Discount code fails on mobile only','Should work on iOS + Android','Tell us what you changed'] },
+  { id:4, cat:'Video',   title:'Edit a 60-second product video', usd:180, due:'closes in 3 days', by:'Loom & Co', rating:'5.0',
+    brief:['Cut 4 clips into one 60s edit','Add captions','Vertical for Instagram'] },
+  { id:5, cat:'Admin',   title:'Enter 200 receipts into a spreadsheet', usd:60, due:'closes today', by:'Ade Bakery', rating:'4.6',
+    brief:['We send photos of the receipts','Date, vendor, amount, tax','Google Sheets'] },
+  { id:6, cat:'Code',    title:'Add a contact form to my website', usd:90, due:'closes in 1 day', by:'North Studio', rating:'4.9',
+    brief:['Name, email, message','Sends to our inbox','Must look right on phones'] },
+];
+
+const PAST = [
+  { title:'Logo for Maria\u2019s Coffee', usd:250, sol:3.12, date:'12 Dec' },
+  { title:'5 product descriptions',     usd:40,  sol:0.55, date:'09 Dec' },
+  { title:'Shopify checkout bug',       usd:120, sol:1.62, date:'04 Dec' },
+];
+
+const money = (n) => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: (n % 1 ? 2 : 0), maximumFractionDigits: 2 });
+const sol   = (n) => Number(n).toFixed(2) + ' SOL';
+const esc   = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function quote(usd, protect){
+  const c = protect ? CUSHION : 0;
+  return { usd, protect, cushion: c, sol: (usd / P0) * (1 + c) };
+}
+
+const S = {
+  screen:'browse',
+  filter:'All',
+  taskId:null,
+  step:1,
+  draft:{ title:'', usd:250, due:'In 3 days', protect:true },
+  sent:{},
+  paid:{},
+};
+
+const app = document.getElementById('app');
+
+/* ---------------------------- screens ---------------------------- */
+
+function tabbar(active){
+  return `<nav class="tabbar">
+    ${[['browse','Browse'],['post','Post'],['mine','My work']].map(([k,label]) => `
+      <button class="tab ${active===k?'on':''}" data-act="nav" data-v="${k}">
+        <span class="ic"></span>${label}
+      </button>`).join('')}
+  </nav>`;
+}
+
+function viewBrowse(){
+  const cats = ['All','Design','Writing','Code','Video','Admin'];
+  const list = TASKS.filter(t => S.filter === 'All' || t.cat === S.filter);
+  return `
+  <div class="pad">
+    <div class="appbar">
+      <div class="brand"><i>B</i> BountyStacks</div>
+      <div class="avatar">AK</div>
+    </div>
+
+    <h1 class="h1">Do a thing.<br>Get paid.</h1>
+    <p class="lead" style="margin-bottom:14px">Money is held safely until the work is approved.</p>
+
+    <div class="chips">
+      ${cats.map(c => `<button class="chip ${S.filter===c?'on':''}" data-act="filter" data-v="${c}">${c}</button>`).join('')}
+    </div>
+
+    ${list.map(t => {
+      const q = quote(t.usd, true);
+      return `<button class="task" data-act="open" data-id="${t.id}">
+        <div class="meta"><span>${t.cat}</span><span>${t.due}</span></div>
+        <h3>${esc(t.title)}</h3>
+        <div class="price"><b>${money(t.usd)}</b><span>&asymp; ${sol(q.sol)}</span></div>
+        <span class="lock">&#128274; ${money(t.usd)} locked &middot; safe to &minus;12%</span>
+      </button>`;
+    }).join('') || `<p class="muted small">Nothing here yet.</p>`}
+
+    <div class="cg"><i></i> Prices by Coingecko API</div>
+  </div>
+  ${tabbar('browse')}`;
+}
+
+function viewTask(){
+  const t = TASKS.find(x => x.id === S.taskId);
+  if (!t) return viewBrowse();
+  const q = quote(t.usd, true);
+  return `
+  <div class="pad">
+    <div class="appbar">
+      <button class="back" data-act="nav" data-v="browse">&larr; Back</button>
+      <div class="avatar">AK</div>
+    </div>
+
+    <div class="kicker" style="margin-bottom:8px">${t.cat.toUpperCase()} &middot; ${t.due.toUpperCase()}</div>
+    <div class="big">${money(t.usd)}</div>
+    <p style="font-size:15px;font-weight:680;margin:10px 0 4px">You get ${money(t.usd)}. Not &ldquo;about&rdquo; ${money(t.usd)}.</p>
+    <p class="lead" style="margin-bottom:16px">The money is already locked up. If the price of crypto moves, you still get ${money(t.usd)}.</p>
+
+    <div class="note" style="margin-bottom:16px">
+      <b>Why that's unusual.</b> Most crypto jobs pay you in a coin. If it drops while you work, you lose money. Here the dollar amount is fixed and the risk is covered.
+    </div>
+
+    <h3 class="h2" style="font-size:15px;margin-bottom:8px">What to do</h3>
+    <ul class="clean">${t.brief.map(b => `<li>${esc(b)}</li>`).join('')}</ul>
+
+    <div class="field"><span class="lab">Due</span><span style="font-size:15px;font-weight:600">${t.due.replace('closes ','')}</span></div>
+    <div class="field"><span class="lab">Posted by</span><span style="font-size:15px;font-weight:600">${esc(t.by)} &middot; ${t.rating} &#9733;</span></div>
+
+    <div class="cg"><i></i> ${money(t.usd)} &asymp; ${sol(q.sol)} &middot; Data by Coingecko API</div>
+  </div>
+  <div class="sticky-cta"><button class="btn" data-act="start" data-id="${t.id}">I can do this</button></div>`;
+}
+
+function viewDo(){
+  const t = TASKS.find(x => x.id === S.taskId);
+  const q = quote(t.usd, true);
+  return `
+  <div class="pad sheet">
+    <div class="appbar">
+      <button class="back" data-act="open" data-id="${t.id}">&larr; Back</button>
+      <div class="avatar">AK</div>
+    </div>
+    <div class="kicker" style="margin-bottom:8px">Before you start</div>
+    <h2 class="h2" style="font-size:23px">Here's how you get paid.</h2>
+    <p class="lead" style="margin-bottom:18px">No invoice, no chasing, no &ldquo;the money is coming next week&rdquo;.</p>
+
+    <div class="note" style="margin-bottom:11px"><b>1. The money is already there.</b><br>${money(t.usd)} is locked before you start. Not a promise &mdash; it's held.</div>
+    <div class="note" style="margin-bottom:11px"><b>2. Approve means paid.</b><br>The moment ${esc(t.by)} approves your work, it goes to you. There's no second step.</div>
+    <div class="note"><b>3. The price can't shortchange you.</b><br>You're owed ${money(t.usd)}, not a number of coins. We sized it so a normal price dip doesn't touch it.</div>
+
+    <div class="cg"><i></i> Escrow ${sol(q.sol)} &asymp; ${money(t.usd)} &middot; Data by Coingecko API</div>
+  </div>
+  <div class="sticky-cta">
+    <button class="btn" data-act="submit" data-id="${t.id}">Send my work</button>
+    <p class="tiny" style="text-align:center;margin:10px 0 0">In the real app you'd attach a file here.</p>
+  </div>`;
+}
+
+function viewWaiting(){
+  const t = TASKS.find(x => x.id === S.taskId);
+  return `
+  <div class="pad sheet">
+    <div class="appbar"><div class="brand" style="color:var(--muted);font-weight:600">My work</div><div class="avatar">AK</div></div>
+    <div style="text-align:center;padding:26px 0 8px">
+      <div class="ok" style="width:52px;height:52px;font-size:22px">&#10003;</div>
+      <h2 class="h2" style="font-size:22px;margin-top:6px">Sent to ${esc(t.by)}</h2>
+      <p class="lead">They usually reply within a day. You'll get a message when it's approved.</p>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="task" style="margin-bottom:14px">
+      <div class="meta"><span>WAITING</span><span>${money(t.usd)}</span></div>
+      <h3>${esc(t.title)}</h3>
+      <span class="lock">&#128274; ${money(t.usd)} still locked</span>
+    </div>
+
+    <div class="warn">
+      <b>This is a prototype.</b> Nobody is really reviewing anything. Tap the button below to play the other side and see what happens when it's approved.
+    </div>
+  </div>
+  <div class="sticky-cta">
+    <button class="btn" data-act="approve" data-id="${t.id}">Pretend to be ${esc(t.by.split(' ')[0])} and approve</button>
+  </div>`;
+}
+
+function viewPaid(){
+  const t = TASKS.find(x => x.id === S.taskId);
+  const q = quote(t.usd, true);
+  const got = q.sol * PAYOUT_PRICE;
+  const drop = (1 - PAYOUT_PRICE / P0) * 100;
+  const unprotected = (t.usd / P0) * PAYOUT_PRICE;   // what an unprotected job would have paid
+  const shortfall = t.usd - unprotected;
+  return `
+  <div class="pad sheet">
+    <div class="appbar">
+      <button class="back" data-act="nav" data-v="browse">&larr; Jobs</button>
+      <div class="avatar">AK</div>
+    </div>
+
+    <div class="receipt">
+      <div class="head">
+        <div class="ok">&#10003;</div>
+        <div class="lbl">Paid</div>
+        <div class="big" style="font-size:40px;margin-top:6px">${money(t.usd)}.00</div>
+      </div>
+      <div class="rows">
+        <div class="r"><span>Sent as</span><b>${q.sol.toFixed(2)} SOL</b></div>
+        <div class="r"><span>Date</span><b>12 Dec 2026</b></div>
+        <div class="r"><span>Price when posted</span><b>$${P0.toFixed(2)}</b></div>
+        <div class="r"><span>Price when paid</span><b>$${PAYOUT_PRICE.toFixed(2)} (${drop.toFixed(1)}%)</b></div>
+        <div class="r"><span>You received</span><b class="good">${money(got)}</b></div>
+        <div class="r"><span>Compared to agreed</span><b class="good">+${money(got - t.usd)}</b></div>
+      </div>
+    </div>
+
+    <div class="note" style="margin:14px 0">
+      <b>The price fell ${drop.toFixed(1)}%.</b> Without protection you'd have been paid ${money(unprotected)} &mdash; ${money(shortfall)} short. The cushion absorbed it.
+    </div>
+
+    <button class="btn ghost sm" style="margin-bottom:9px" data-act="toast" data-msg="Prototype: the real app links to the Solana transaction.">Verify on Solana &nearr;</button>
+    <button class="btn sm" data-act="toast" data-msg="Prototype: work cards are a Phase 2 feature.">Share my work card</button>
+
+    <div class="cg"><i></i> Price at payout by Coingecko API</div>
+  </div>
+  <div class="sticky-cta"><button class="btn ghost" data-act="nav" data-v="browse">Back to jobs</button></div>`;
+}
+
+function viewPost(){
+  const d = S.draft;
+  const q = quote(d.usd || 0, d.protect);
+  const step = S.step;
+
+  const head = `
+    <div class="appbar">
+      <button class="back" data-act="${step>1?'prev':'nav'}" ${step===1?'data-v="browse"':''}>${step>1?'&larr; Back':'Cancel'}</button>
+      <div class="avatar">AK</div>
+    </div>
+    <div class="steps">${[1,2,3].map(i => `<i class="${i<=step?'on':''}"></i>`).join('')}</div>`;
+
+  if (step === 1) return `
+    <div class="pad">
+      ${head}
+      <h2 class="h2" style="font-size:23px">What do you need done?</h2>
+      <p class="lead" style="margin-bottom:16px">Write it like you'd say it to a friend.</p>
+      <label class="field">
+        <span class="lab">The job</span>
+        <input class="inp" data-input="title" value="${esc(d.title)}" placeholder="e.g. Design a logo for my coffee shop" autocomplete="off">
+      </label>
+      <label class="field">
+        <span class="lab">When do you need it?</span>
+        <input class="inp" data-input="due" value="${esc(d.due)}" placeholder="e.g. In 3 days" autocomplete="off">
+      </label>
+      <div class="note">Tip: the clearer the job, the fewer questions you'll get.</div>
+    </div>
+    <div class="sticky-cta"><button class="btn" data-act="next" ${d.title.trim()?'':'disabled'}>Next</button></div>`;
+
+  if (step === 2) return `
+    <div class="pad">
+      ${head}
+      <h2 class="h2" style="font-size:23px">How much will you pay?</h2>
+      <p class="lead" style="margin-bottom:16px">In dollars. We do the crypto part.</p>
+
+      <div class="money"><b>$</b><input data-input="usd" type="number" min="5" step="5" value="${d.usd}"></div>
+      <div class="presets">
+        ${[25,50,250,1000].map(v => `<button class="preset ${Number(d.usd)===v?'on':''}" data-act="preset" data-v="${v}">${v===1000?'$1k':'$'+v}</button>`).join('')}
+      </div>
+
+      <button class="toggle ${d.protect?'on':''}" data-act="protect">
+        <span class="sw"></span>
+        <span style="flex:1">
+          <span style="display:block;font-size:14px;font-weight:680">Protect my worker from a price drop</span>
+          <span style="display:block;font-size:12px;color:var(--muted)">Adds 12% to the amount locked. Recommended.</span>
+        </span>
+      </button>
+
+      <div class="note" data-bind="lock">
+        ${d.protect
+          ? `<b>You'll lock ${sol(q.sol)} (~${money(q.sol*P0)}).</b><br>It's ${money(d.usd)} for your worker, plus a 12% cushion so a normal dip doesn't cut their pay. If the price holds, they just get a bit more.`
+          : `<b>You'll lock ${sol(q.sol)}.</b><br>No cushion. If the coin drops, your worker gets less than ${money(d.usd)} in dollar terms.`}
+      </div>
+    </div>
+    <div class="sticky-cta"><button class="btn" data-act="next">Next</button></div>`;
+
+  const due = d.due || 'In 3 days';
+  return `
+    <div class="pad">
+      ${head}
+      <h2 class="h2" style="font-size:23px">Does this look right?</h2>
+      <p class="lead" style="margin-bottom:16px">Nothing is charged until you tap the button.</p>
+
+      <div class="task" style="margin-bottom:14px">
+        <div class="meta"><span>${due.toUpperCase()}</span><span>NEW</span></div>
+        <h3>${esc(d.title || 'Untitled job')}</h3>
+        <div class="price"><b>${money(d.usd)}</b><span>&asymp; ${sol(q.sol)}</span></div>
+        <span class="lock">&#128274; ${d.protect?'Protected to &minus;12%':'Not protected'}</span>
+      </div>
+
+      <div class="receipt" style="box-shadow:none">
+        <div class="rows">
+          <div class="r"><span>Your worker gets</span><b>${money(d.usd)}</b></div>
+          <div class="r"><span>Crypto locked</span><b>${sol(q.sol)}</b></div>
+          <div class="r"><span>That's worth today</span><b>${money(q.sol*P0)}</b></div>
+          <div class="r"><span>Protection</span><b>${d.protect?'12% cushion':'None'}</b></div>
+        </div>
+      </div>
+
+      <p class="tiny" style="margin-top:12px">You can cancel and get it all back any time before you approve someone's work.</p>
+    </div>
+    <div class="sticky-cta"><button class="btn" data-act="post">Lock ${money(q.sol*P0)} and post</button></div>`;
+}
+
+function viewPosted(){
+  const d = S.posted || S.draft;
+  const q = quote(d.usd, d.protect);
+  return `
+  <div class="pad sheet">
+    <div class="appbar"><div class="brand"><i>B</i> BountyStacks</div><div class="avatar">AK</div></div>
+    <div style="text-align:center;padding:22px 0 6px">
+      <div class="ok" style="width:52px;height:52px;font-size:22px">&#10003;</div>
+      <h2 class="h2" style="font-size:22px;margin-top:6px">Your job is live</h2>
+      <p class="lead">${money(d.usd)} is locked. It's not going anywhere until you approve someone.</p>
+    </div>
+
+    <div class="task" style="margin-top:10px">
+      <div class="meta"><span>${(d.due||'In 3 days').toUpperCase()}</span><span>JUST NOW</span></div>
+      <h3>${esc(d.title || 'Untitled job')}</h3>
+      <div class="price"><b>${money(d.usd)}</b><span>&asymp; ${sol(q.sol)}</span></div>
+      <span class="lock">&#128274; ${d.protect?'Protected to &minus;12%':'Not protected'}</span>
+    </div>
+
+    <div class="note">People can now apply. You'll see their work here before anything is paid.</div>
+  </div>
+  <div class="sticky-cta"><button class="btn" data-act="nav" data-v="browse">See it in the list</button></div>`;
+}
+
+function viewMine(){
+  const total = PAST.reduce((a,p)=>a+p.usd,0);
+  return `
+  <div class="pad">
+    <div class="appbar"><div class="brand"><i>B</i> My work</div><div class="avatar">JK</div></div>
+    <p class="lead" style="margin-bottom:2px">Earned this month</p>
+    <div class="big" style="color:var(--green2)">${money(total)}</div>
+    <p class="lead" style="margin:6px 0 18px">Across ${PAST.length} jobs &middot; all paid on time</p>
+
+    ${PAST.map(p => `<div class="task" style="margin-bottom:11px">
+      <div class="meta"><span>PAID ${p.date.toUpperCase()}</span><span>&#10003; verified</span></div>
+      <h3 style="margin-bottom:8px">${esc(p.title)}</h3>
+      <div class="price" style="margin:0"><b style="font-size:20px">${money(p.usd)}</b><span>${sol(p.sol)}</span></div>
+    </div>`).join('')}
+
+    <div class="note">This page is your CV. Anyone can open it and check every payment without trusting you or us.</div>
+    <div class="cg"><i></i> Dollar values at payout by Coingecko API</div>
+  </div>
+  ${tabbar('mine')}`;
+}
+
+function viewAbout(){
+  return `
+  <div class="pad sheet">
+    <div class="appbar">
+      <button class="back" data-act="close">&larr; Back to the app</button>
+    </div>
+    <div class="kicker" style="margin-bottom:8px">Read me first</div>
+    <h2 class="h2" style="font-size:23px">What's real here, and what isn't</h2>
+    <p class="lead" style="margin-bottom:16px">This is a design prototype for the Coingecko &times; Superteam Long Tail hackathon. Be as blunt as you like.</p>
+
+    <div class="note" style="margin-bottom:11px">
+      <b>Real:</b> the flow, the words, the layout, the maths, and the way prices are used.
+    </div>
+    <div class="warn" style="margin-bottom:11px">
+      <b>Not real:</b> no wallet is connected, no money moves, no job is actually posted, and every price is a fixed example.
+    </div>
+
+    <h3 class="h2" style="font-size:15px;margin:18px 0 8px">The idea</h3>
+    <p class="small" style="color:var(--ink2);margin:0 0 14px">Coingecko tells you what your money is worth. This is where you earn it. Jobs are priced in dollars; the crypto is locked and sized using real price data so the person doing the work isn't paid less because the market moved.</p>
+
+    <h3 class="h2" style="font-size:15px;margin:18px 0 8px">What I'd like your opinion on</h3>
+    <ul class="clean">
+      <li>Would you trust this enough to do a $250 job for a stranger?</li>
+      <li>Is anything confusing the first time you see it?</li>
+      <li>Does the price-protection bit make sense, or is it noise?</li>
+      <li>Would you post a job here instead of asking in a group chat?</li>
+    </ul>
+
+    <div class="cg"><i></i> Data by Coingecko API</div>
+  </div>`;
+}
+
+/* ---------------------------- render ---------------------------- */
+
+function render(){
+  let html;
+  switch (S.screen) {
+    case 'browse':  html = viewBrowse(); break;
+    case 'task':    html = viewTask();   break;
+    case 'do':      html = viewDo();     break;
+    case 'waiting': html = viewWaiting();break;
+    case 'paid':    html = viewPaid();   break;
+    case 'post':    html = viewPost();   break;
+    case 'posted':  html = viewPosted(); break;
+    case 'mine':    html = viewMine();   break;
+    case 'about':   html = viewAbout();  break;
+    default:        html = viewBrowse();
+  }
+  app.innerHTML = html;
+  app.scrollTop = 0;
+}
+
+let toastTimer;
+function toast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+}
+
+/* ---------------------------- events ---------------------------- */
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const act = el.dataset.act;
+
+  if (act === 'nav'){
+    if (S.screen === 'posted') S.draft = { title:'', usd:250, due:'In 3 days', protect:true };
+    S.screen = el.dataset.v; render(); return;
+  }
+  if (act === 'filter'){ S.filter = el.dataset.v; render(); return; }
+  if (act === 'open'){ S.taskId = Number(el.dataset.id); S.screen = 'task'; render(); return; }
+  if (act === 'start'){ S.taskId = Number(el.dataset.id); S.screen = 'do'; render(); return; }
+  if (act === 'submit'){
+    S.taskId = Number(el.dataset.id); S.sent[S.taskId] = true;
+    S.screen = 'waiting'; render(); return;
+  }
+  if (act === 'approve'){ S.taskId = Number(el.dataset.id); S.screen = 'paid'; render(); return; }
+  if (act === 'next'){ S.step = Math.min(3, S.step + 1); render(); return; }
+  if (act === 'prev'){ S.step = Math.max(1, S.step - 1); render(); return; }
+  if (act === 'preset'){ S.draft.usd = Number(el.dataset.v); render(); return; }
+  if (act === 'protect'){ S.draft.protect = !S.draft.protect; render(); return; }
+  if (act === 'post'){
+    const d = { ...S.draft };
+    S.posted = d;
+    S.step = 1;
+    if (d.title.trim()){
+      TASKS.unshift({
+        id: Date.now(), cat:'New', title:d.title.trim(), usd:d.usd,
+        due:d.due || 'closes in 3 days', by:'You', rating:'5.0',
+        brief:['(your own brief goes here)']
+      });
+    }
+    S.screen = 'posted';
+    render(); return;
+  }
+  if (act === 'about'){ S._prev = S.screen; S.screen = 'about'; render(); return; }
+  if (act === 'close'){ S.screen = S._prev || 'browse'; render(); return; }
+  if (act === 'reset'){
+    Object.assign(S, { screen:'browse', filter:'All', taskId:null, step:1,
+      draft:{ title:'', usd:250, due:'In 3 days', protect:true }, sent:{}, paid:{} });
+    render(); toast('Back to the start'); return;
+  }
+  if (act === 'toast'){ toast(el.dataset.msg || 'Prototype only'); return; }
+});
+
+document.addEventListener('input', (e) => {
+  const el = e.target.closest('[data-input]');
+  if (!el) return;
+  const key = el.dataset.input;
+  if (key === 'title'){
+    S.draft.title = el.value;
+    const btn = document.querySelector('[data-act="next"]');
+    if (btn) btn.disabled = !el.value.trim();
+  }
+  if (key === 'due') S.draft.due = el.value;
+  if (key === 'usd'){
+    S.draft.usd = Math.max(0, Number(el.value) || 0);
+    const box = document.querySelector('[data-bind="lock"]');
+    if (box){
+      const q = quote(S.draft.usd, S.draft.protect);
+      box.innerHTML = S.draft.protect
+        ? `<b>You'll lock ${sol(q.sol)} (~${money(q.sol*P0)}).</b><br>It's ${money(S.draft.usd)} for your worker, plus a 12% cushion so a normal dip doesn't cut their pay. If the price holds, they just get a bit more.`
+        : `<b>You'll lock ${sol(q.sol)}.</b><br>No cushion. If the coin drops, your worker gets less than ${money(S.draft.usd)} in dollar terms.`;
+    }
+  }
+});
+
+render();
+</script>
+</body>
+</html>

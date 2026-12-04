@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BountyStacks — design mockup</title>
+<style>
+  :root{
+    --ink:#0d1117; --ink-2:#2b3440; --muted:#5f6b7a; --faint:#8b96a4;
+    --line:#e4e8ec; --line-2:#eef1f4; --bg:#f6f7f5; --card:#ffffff;
+    --green:#0f7b4f; --green-2:#0a5c3b; --green-soft:#e9f6ef; --green-line:#c6e8d6;
+    --amber:#8a5200; --amber-soft:#fff3dd; --red:#a3242c; --red-soft:#fdecec;
+    --r:18px; --r-sm:12px;
+    --shadow:0 1px 2px rgba(13,17,23,.05), 0 8px 24px -12px rgba(13,17,23,.18);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font:400 15px/1.5 ui-sans-serif,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .serif{font-family:ui-serif,Georgia,"Times New Roman",serif}
+
+  /* ---------- page chrome ---------- */
+  .wrap{max-width:1240px;margin:0 auto;padding:0 24px}
+  header.masthead{border-bottom:1px solid var(--line);background:#fff}
+  .masthead .wrap{display:flex;align-items:center;gap:16px;height:64px;flex-wrap:wrap}
+  .logo{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:-.02em;font-size:17px}
+  .logo .mark{width:26px;height:26px;border-radius:8px;background:var(--green);display:grid;place-items:center;color:#fff;font-size:13px;font-weight:800}
+  .tag{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 10px;background:var(--bg)}
+  .spacer{flex:1}
+  .kbd{font-size:12px;color:var(--muted)}
+
+  section.band{padding:52px 0}
+  .eyebrow{font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--green)}
+  h1{font-size:clamp(28px,4vw,44px);line-height:1.08;letter-spacing:-.035em;margin:12px 0 12px;font-weight:750}
+  h2{font-size:clamp(21px,2.4vw,27px);line-height:1.15;letter-spacing:-.025em;margin:0 0 8px;font-weight:700}
+  h3{font-size:16px;letter-spacing:-.01em;margin:0 0 6px;font-weight:650}
+  p.lead{font-size:17px;color:var(--ink-2);max-width:66ch;margin:0}
+  p{max-width:72ch}
+  .muted{color:var(--muted)}
+  .small{font-size:13px}
+
+  .quote{border-left:3px solid var(--green);background:#fff;padding:14px 18px;border-radius:0 10px 10px 0;margin:18px 0 0;max-width:70ch;box-shadow:var(--shadow)}
+  .quote b{color:var(--ink)}
+  .quote cite{display:block;font-style:normal;font-size:12px;color:var(--faint);margin-top:6px}
+
+  /* ---------- phone row ---------- */
+  .screens{display:flex;gap:26px;overflow-x:auto;padding:8px 2px 26px;scroll-snap-type:x mandatory}
+  .screen-col{flex:0 0 auto;scroll-snap-align:start}
+  .screen-label{font:600 11px/1 ui-monospace,Menlo,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin:0 0 10px 4px}
+  .screen-note{font-size:12.5px;color:var(--muted);max-width:300px;margin:10px 4px 0}
+
+  .phone{
+    width:314px;height:648px;border-radius:38px;background:#0d1117;padding:9px;
+    box-shadow:0 24px 60px -24px rgba(13,17,23,.45), 0 2px 8px rgba(13,17,23,.12);
+  }
+  .phone-in{position:relative;height:100%;border-radius:30px;background:var(--card);overflow:hidden;display:flex;flex-direction:column}
+  .notch{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:92px;height:20px;border-radius:999px;background:#0d1117;z-index:5}
+  .status{height:34px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 18px 5px;font:600 11px/1 ui-monospace,Menlo,monospace;color:var(--ink-2)}
+  .body{flex:1;overflow-y:auto;overflow-x:hidden;padding:6px 16px 16px}
+  .body::-webkit-scrollbar{width:0}
+
+  .appbar{display:flex;align-items:center;justify-content:space-between;padding:10px 0 12px}
+  .appbar .brand{display:flex;align-items:center;gap:7px;font-weight:750;font-size:15px;letter-spacing:-.02em}
+  .appbar .brand i{width:20px;height:20px;border-radius:6px;background:var(--green);display:grid;place-items:center;color:#fff;font-style:normal;font-size:10px;font-weight:800}
+  .avatar{width:28px;height:28px;border-radius:999px;background:var(--green-soft);color:var(--green-2);display:grid;place-items:center;font-size:11px;font-weight:700;border:1px solid var(--green-line)}
+
+  .hero-line{font-size:26px;line-height:1.12;letter-spacing:-.03em;font-weight:750;margin:6px 0 6px}
+  .hero-sub{font-size:13.5px;color:var(--muted);margin:0 0 14px}
+
+  .chips{display:flex;gap:7px;overflow-x:auto;padding:0 0 12px;margin:0 -16px;padding-left:16px}
+  .chips::-webkit-scrollbar{height:0}
+  .chip{flex:0 0 auto;font-size:12.5px;font-weight:550;color:var(--ink-2);background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 12px;white-space:nowrap}
+  .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+  .task{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:11px;box-shadow:var(--shadow)}
+  .task .kicker{font-size:11.5px;color:var(--faint);letter-spacing:.02em;margin-bottom:6px;display:flex;justify-content:space-between;gap:8px}
+  .task h4{margin:0 0 10px;font-size:15.5px;line-height:1.28;letter-spacing:-.015em;font-weight:650}
+  .price-row{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+  .price{font-size:26px;font-weight:750;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+  .price small{font-size:12px;color:var(--faint);font-weight:500;letter-spacing:0}
+  .lock{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:var(--green-2);background:var(--green-soft);border:1px solid var(--green-line);border-radius:999px;padding:4px 9px}
+
+  .huge{font-size:44px;font-weight:780;letter-spacing:-.045em;line-height:1;font-variant-numeric:tabular-nums}
+
+  .btn{display:block;width:100%;border:0;border-radius:14px;padding:15px 18px;font:650 15px/1 inherit;text-align:center;background:var(--green);color:#fff;cursor:default}
+  .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  .btn.sm{padding:11px 14px;font-size:13.5px;border-radius:11px}
+
+  .field{border:1px solid var(--line);border-radius:14px;background:#fff;padding:13px 14px;margin-bottom:11px}
+  .field .lab{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--faint);font-weight:650;margin-bottom:5px}
+  .field .val{font-size:15px;color:var(--ink-2)}
+  .field .val.ph{color:#a8b2bf}
+  .money{border:1px solid var(--line);border-radius:16px;background:#fff;padding:14px;display:flex;align-items:center;gap:6px;margin-bottom:10px}
+  .money span{font-size:30px;font-weight:750;letter-spacing:-.03em}
+  .money input{border:0;outline:0;font:inherit;font-size:30px;font-weight:750;letter-spacing:-.03em;width:100%;color:var(--ink);background:transparent}
+  .presets{display:flex;gap:7px;margin-bottom:14px}
+  .preset{flex:1;text-align:center;font-size:12.5px;font-weight:600;border:1px solid var(--line);border-radius:10px;padding:8px 0;color:var(--ink-2);background:#fff}
+  .preset.on{border-color:var(--green);background:var(--green-soft);color:var(--green-2)}
+
+  .note-box{background:var(--green-soft);border:1px solid var(--green-line);border-radius:14px;padding:12px 13px;font-size:12.5px;color:var(--green-2);line-height:1.45}
+  .warn-box{background:var(--amber-soft);border:1px solid #f2dcb3;border-radius:14px;padding:12px 13px;font-size:12.5px;color:var(--amber);line-height:1.45}
+
+  .steps{display:flex;gap:5px;margin:2px 0 16px}
+  .steps i{height:3px;border-radius:2px;background:var(--line);flex:1;font-style:normal}
+  .steps i.on{background:var(--green)}
+
+  .receipt{background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow)}
+  .receipt .head{background:var(--green-soft);padding:18px 16px;text-align:center;border-bottom:1px solid var(--green-line)}
+  .receipt .head .ok{width:34px;height:34px;border-radius:999px;background:var(--green);color:#fff;display:grid;place-items:center;margin:0 auto 8px;font-size:16px}
+  .receipt .head b{display:block;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--green-2)}
+  .receipt .rows{padding:6px 16px 14px}
+  .row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px dashed var(--line-2);font-size:13px}
+  .row:last-child{border-bottom:0}
+  .row span{color:var(--muted)}
+  .row b{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+
+  .tabbar{display:flex;border-top:1px solid var(--line);background:#fff;padding:8px 6px 12px}
+  .tab{flex:1;text-align:center;font-size:10.5px;font-weight:600;color:var(--faint);letter-spacing:.01em}
+  .tab .dot{display:block;width:18px;height:18px;border-radius:6px;margin:0 auto 4px;background:var(--line-2)}
+  .tab.on{color:var(--green-2)}
+  .tab.on .dot{background:var(--green)}
+
+  .cg-chip{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:var(--faint);margin-top:10px}
+  .cg-chip i{width:10px;height:10px;border-radius:3px;background:var(--green);display:inline-block}
+
+  /* ---------- desktop mockup ---------- */
+  .laptop{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff;box-shadow:var(--shadow)}
+  .laptop .bar{height:34px;background:#f1f3f5;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:6px;padding:0 12px}
+  .laptop .bar i{width:9px;height:9px;border-radius:999px;background:#d3d8de;font-style:normal}
+  .laptop .bar .url{margin-left:10px;font:500 11px/1 ui-monospace,Menlo,monospace;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px 12px}
+  .dapp{display:grid;grid-template-columns:196px 1fr;min-height:520px}
+  .dnav{border-right:1px solid var(--line);padding:16px 12px;background:#fbfcfb}
+  .dnav .item{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:9px;font-size:13px;font-weight:550;color:var(--ink-2)}
+  .dnav .item.on{background:var(--green-soft);color:var(--green-2);font-weight:650}
+  .dnav .sep{height:1px;background:var(--line);margin:10px 4px}
+  .dmain{padding:22px 24px}
+  .dhead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:18px}
+  .dgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .stat-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+  .stat-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px 14px}
+  .stat-card .l{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--faint);font-weight:650;margin-bottom:4px}
+  .stat-card .v{font-size:22px;font-weight:750;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+  .stat-card .s{font-size:11.5px;color:var(--muted);margin-top:2px}
+
+  /* ---------- comparison ---------- */
+  table.cmp{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:14px}
+  table.cmp th,table.cmp td{padding:13px 16px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line-2)}
+  table.cmp thead th{background:#fbfcfb;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);font-weight:700}
+  table.cmp tr:last-child td{border-bottom:0}
+  table.cmp td:first-child{font-weight:600;width:22%}
+  .yes{color:var(--green-2);font-weight:650}
+  .no{color:var(--faint)}
+
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .pcard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
+  .pcard .n{font:700 11px/1 ui-monospace,Menlo,monospace;color:var(--green);letter-spacing:.1em;margin-bottom:8px}
+  .pcard h3{margin-bottom:4px}
+  .pcard p{font-size:13.5px;color:var(--muted);margin:0}
+
+  footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--faint);font-size:12.5px;background:#fff}
+  @media (max-width:900px){
+    .cards,.dgrid,.stat-strip{grid-template-columns:1fr}
+    .dapp{grid-template-columns:1fr}
+    .dnav{display:none}
+  }
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="wrap">
+    <div class="logo"><span class="mark">B</span> BountyStacks</div>
+    <span class="tag">Design mockup · v1 · 4 Dec 2026</span>
+    <div class="spacer"></div>
+    <span class="kbd">Long Tail → Consumer Apps</span>
+  </div>
+</header>
+
+<section class="band" style="padding-bottom:18px">
+  <div class="wrap">
+    <span class="eyebrow">The idea in one line</span>
+    <h1>Coingecko tells you what your money is worth.<br><span style="color:var(--green)">This is where you earn it.</span></h1>
+    <p class="lead">A job board where you're paid in dollars, not in a coin that might be down 20% by Friday. You type <b>$250</b>. The crypto is locked up front. The worker gets $250 — even if the market moves.</p>
+
+    <div class="quote">
+      <b>“Coingecko is NOT a wallet, exchange or escrow service of any form.”</b><br>
+      <b>“Coingecko provides you with information only and does not transact on your behalf.”</b>
+      <cite>— Coingecko FAQ and Knowledge Base. Their own words.</cite>
+    </div>
+    <p class="small muted" style="margin-top:14px;max-width:70ch">Every Long Tail recipe is a mirror: a wallet viewer, a market explainer, a screener that logs opinions, an RWA dashboard. All four <i>look at</i> money. None of them <i>move</i> it. That's the gap, and it's the one thing a data company structurally won't cross into.</p>
+  </div>
+</section>
+
+<section class="band" style="padding-top:10px">
+  <div class="wrap">
+    <span class="eyebrow">Mobile first — 5 screens</span>
+    <h2 style="margin-top:10px">Plain English, no crypto words</h2>
+    <p class="lead small" style="margin-bottom:26px">No “connect wallet”, no “PDA”, no “lamports”, no token addresses. One action per screen. Nothing smaller than a thumb.</p>
+
+    <div class="screens">
+
+      <!-- 1. BROWSE -->
+      <div class="screen-col">
+        <p class="screen-label">01 · Browse</p>
+        <div class="phone"><div class="phone-in">
+          <div class="notch"></div>
+          <div class="status"><span>9:41</span><span>▮▮▮ ⌁</span></div>
+          <div class="body">
+            <div class="appbar"><div class="brand"><i>B</i> BountyStacks</div><div class="avatar">AK</div></div>
+            <div class="hero-line">Do a thing.<br>Get paid.</div>
+            <div class="hero-sub">Money is held safely until the work is approved.</div>
+
+            <div class="chips">
+              <span class="chip on">All</span><span class="chip">Can do today</span><span class="chip">Under $100</span><span class="chip">Design</span>
+            </div>
+
+            <div class="task">
+              <div class="kicker"><span>Design</span><span>closes in 2 days</span></div>
+              <h4>Design a logo for my coffee shop</h4>
+              <div class="price-row"><span class="price">$250</span><small>≈ 3.4 SOL</small></div>
+              <span class="lock">🔒 $250 locked · safe to −12%</span>
+            </div>
+
+            <div class="task">
+              <div class="kicker"><span>Writing</span><span>closes today</span></div>
+              <h4>Write 5 product descriptions</h4>
+              <div class="price-row"><span class="price">$40</span><small>≈ 0.55 SOL</small></div>
+              <span class="lock">🔒 $40 locked · safe to −12%</span>
+            </div>
+
+            <div class="task">
+              <div class="kicker"><span>Code</span><span>closes in 5 days</span></div>
+              <h4>Fix a bug in my Shopify checkout</h4>
+              <div class="price-row"><span class="price">$120</span><small>≈ 1.6 SOL</small></div>
+              <span class="lock">🔒 $120 locked · safe to −12%</span>
+            </div>
+
+            <div class="cg-chip"><i></i> Prices by Coingecko API</div>
+          </div>
+          <div class="tabbar">
+            <div class="tab on"><span class="dot"></span>Browse</div>
+            <div class="tab"><span class="dot"></span>Post</div>
+            <div class="tab"><span class="dot"></span>My work</div>
+          </div>
+        </div></div>
+        <p class="screen-note">Three filters, no search box. The dollar amount is the biggest thing on the card — that's the only number a normal person cares about.</p>
+      </div>
+
+      <!-- 2. TASK DETAIL -->
+      <div class="screen-col">
+        <p class="screen-label">02 · Task</p>
+        <div class="phone"><div class="phone-in">
+          <div class="notch"></div>
+          <div class="status"><span>9:41</span><span>▮▮▮ ⌁</span></div>
+          <div class="body">
+            <div class="appbar"><div class="brand" style="color:var(--muted);font-weight:600">← Back</div><div class="avatar">AK</div></div>
+            <div class="kicker" style="font-size:11.5px;color:var(--faint);margin-bottom:6px">DESIGN · CLOSES IN 2 DAYS</div>
+            <div class="huge">$250</div>
+            <p style="font-size:15px;font-weight:600;margin:8px 0 4px">You get $250. Not “about” $250.</p>
+            <p class="small muted" style="margin:0 0 16px">The money is already locked up. If the price of crypto moves, you still get $250.</p>
+
+            <div class="note-box" style="margin-bottom:16px">
+              <b>Why that's unusual:</b> most crypto jobs pay you in a coin. If it drops while you work, you lose money. Here the dollar amount is fixed and the risk is covered.
+            </div>
+
+            <h3 style="margin-bottom:8px">What to do</h3>
+            <ul style="margin:0 0 16px;padding-left:18px;font-size:13.5px;color:var(--ink-2);line-height:1.65">
+              <li>A square logo with the shop name</li>
+              <li>Two versions: light and dark</li>
+              <li>PNG + the editable file</li>
+            </ul>
+
+            <div class="field"><div class="lab">Due</div><div class="val">Friday, 12 December</div></div>
+            <div class="field"><div class="lab">Posted by</div><div class="val">Maria's Coffee · 4.9 ★</div></div>
+
+            <div class="cg-chip"><i></i> $250 ≈ 3.4 SOL · Data by Coingecko API</div>
+          </div>
+          <div style="padding:0 16px 18px"><div class="btn">I can do this</div></div>
+        </div></div>
+        <p class="screen-note">The reassurance is the product. “You get $250, not about $250” is the whole pitch, in nine words.</p>
+      </div>
+
+      <!-- 3. POST -->
+      <div class="screen-col">
+        <p class="screen-label">03 · Post</p>
+        <div class="phone"><div class="phone-in">
+          <div class="notch"></div>
+          <div class="status"><span>9:41</span><span>▮▮▮ ⌁</span></div>
+          <div class="body">
+            <div class="appbar"><div class="brand" style="color:var(--muted);font-weight:600">Cancel</div><div class="avatar">AK</div></div>
+            <div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i></div>
+            <div class="hero-line" style="font-size:22px">How much<br>will you pay?</div>
+            <div class="hero-sub">You'll see exactly what gets locked before anything happens.</div>
+
+            <div class="money"><span>$</span><input value="250" readonly></div>
+            <div class="presets"><span class="preset">$25</span><span class="preset">$50</span><span class="preset on">$250</span><span class="preset">$1k</span></div>
+
+            <div class="field"><div class="lab">What you're paying for</div><div class="val">Design a logo for my coffee shop</div></div>
+
+            <div class="note-box" style="margin-bottom:12px">
+              <b>Locking 3.52 SOL.</b><br>
+              That's $250 at today's price, plus a 12% cushion calculated from how much this coin has actually moved in the past 7 days. If it drops up to 12%, your worker still gets the full $250.
+            </div>
+
+            <p class="small muted" style="margin:0 0 14px">You can cancel and get it all back any time before anyone is approved.</p>
+          </div>
+          <div style="padding:0 16px 18px"><div class="btn">Lock $250 and post</div></div>
+        </div></div>
+        <p class="screen-note">One number, four presets, one button. The volatility cushion is computed from Coingecko price history — not invented.</p>
+      </div>
+
+      <!-- 4. RECEIPT -->
+      <div class="screen-col">
+        <p class="screen-label">04 · Paid</p>
+        <div class="phone"><div class="phone-in">
+          <div class="notch"></div>
+          <div class="status"><span>9:41</span><span>▮▮▮ ⌁</span></div>
+          <div class="body">
+            <div class="appbar"><div class="brand" style="color:var(--muted);font-weight:600">← Back</div><div class="avatar">AK</div></div>
+            <div class="receipt">
+              <div class="head">
+                <div class="ok">✓</div>
+                <b>Paid</b>
+                <div class="huge" style="font-size:38px;margin-top:6px">$250.00</div>
+              </div>
+              <div class="rows">
+                <div class="row"><span>Sent as</span><b>3.12 SOL</b></div>
+                <div class="row"><span>Date</span><b>12 Dec 2026</b></div>
+                <div class="row"><span>Price when posted</span><b>$71.20</b></div>
+                <div class="row"><span>Price when paid</span><b>$80.10</b></div>
+                <div class="row"><span>Extra from price move</span><b style="color:var(--green-2)">+$9.20</b></div>
+                <div class="row"><span>Paid to</span><b>Jayden K.</b></div>
+              </div>
+            </div>
+
+            <div class="note-box" style="margin:14px 0">
+              Everyone can check this payment. It's not a screenshot — it's on the blockchain.
+            </div>
+
+            <div class="btn ghost sm" style="margin-bottom:9px">Verify on Solana ↗</div>
+            <div class="btn sm">Share my work card</div>
+            <div class="cg-chip"><i></i> Price at payout by Coingecko API</div>
+          </div>
+        </div></div>
+        <p class="screen-note">This is the demo's closing shot: a receipt a non-technical person can read, backed by something they can verify.</p>
+      </div>
+
+      <!-- 5. WORK HISTORY -->
+      <div class="screen-col">
+        <p class="screen-label">05 · My work</p>
+        <div class="phone"><div class="phone-in">
+          <div class="notch"></div>
+          <div class="status"><span>9:41</span><span>▮▮▮ ⌁</span></div>
+          <div class="body">
+            <div class="appbar"><div class="brand"><i>B</i> My work</div><div class="avatar">JK</div></div>
+            <div class="hero-sub" style="margin-bottom:2px">Earned this month</div>
+            <div class="huge" style="color:var(--green-2)">$1,240</div>
+            <p class="small muted" style="margin:6px 0 16px">Across 6 jobs · all paid on time</p>
+
+            <div class="task">
+              <div class="kicker"><span>PAID 12 DEC</span><span>✓ verified</span></div>
+              <h4>Logo for Maria's Coffee</h4>
+              <div class="price-row" style="margin:0"><span class="price" style="font-size:20px">$250</span><small>3.12 SOL</small></div>
+            </div>
+            <div class="task">
+              <div class="kicker"><span>PAID 09 DEC</span><span>✓ verified</span></div>
+              <h4>5 product descriptions</h4>
+              <div class="price-row" style="margin:0"><span class="price" style="font-size:20px">$40</span><small>0.55 SOL</small></div>
+            </div>
+            <div class="task">
+              <div class="kicker"><span>PAID 04 DEC</span><span>✓ verified</span></div>
+              <h4>Shopify checkout bug</h4>
+              <div class="price-row" style="margin:0"><span class="price" style="font-size:20px">$120</span><small>1.62 SOL</small></div>
+            </div>
+
+            <div class="note-box">This page is your CV. Anyone can open it and check every payment without trusting you or us.</div>
+          </div>
+          <div class="tabbar">
+            <div class="tab"><span class="dot"></span>Browse</div>
+            <div class="tab"><span class="dot"></span>Post</div>
+            <div class="tab on"><span class="dot"></span>My work</div>
+          </div>
+        </div></div>
+        <p class="screen-note">Coingecko tracks what you <i>hold</i>. Nothing on the market tracks what you <i>earned</i>. That's a new primitive, not a new skin.</p>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<section class="band" style="background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)">
+  <div class="wrap">
+    <span class="eyebrow">Desktop — same words, more room</span>
+    <h2 style="margin-top:10px">Nothing moves. Nothing hides.</h2>
+    <p class="lead small" style="margin-bottom:22px">Same three actions, wider. The mobile layout is the design; desktop is that layout with more columns — not a separate product.</p>
+
+    <div class="laptop">
+      <div class="bar"><i></i><i></i><i></i><span class="url">bountystacks.vercel.app</span></div>
+      <div class="dapp">
+        <aside class="dnav">
+          <div class="item on">▦ Browse jobs</div>
+          <div class="item">＋ Post a job</div>
+          <div class="item">◫ My work</div>
+          <div class="sep"></div>
+          <div class="item">◎ How it works</div>
+          <div class="item">？ Help</div>
+          <div class="sep"></div>
+          <div class="item" style="color:var(--faint)">Signed in · Jayden</div>
+        </aside>
+        <main class="dmain">
+          <div class="dhead">
+            <div>
+              <div class="hero-line" style="font-size:24px;margin:0">Do a thing. Get paid.</div>
+              <div class="hero-sub" style="margin:4px 0 0">Money is held safely until the work is approved.</div>
+            </div>
+            <div class="btn sm" style="width:auto;padding:11px 18px">＋ Post a job</div>
+          </div>
+
+          <div class="stat-strip">
+            <div class="stat-card"><div class="l">Locked right now</div><div class="v">$4,820</div><div class="s">in 31 open jobs</div></div>
+            <div class="stat-card"><div class="l">Paid out this week</div><div class="v">$1,960</div><div class="s">to 14 people</div></div>
+            <div class="stat-card"><div class="l">Average job</div><div class="v">$156</div><div class="s">paid in 2.1 days</div></div>
+          </div>
+
+          <div class="chips" style="margin:0 0 14px;padding-left:0">
+            <span class="chip on">All</span><span class="chip">Can do today</span><span class="chip">Under $100</span><span class="chip">Design</span><span class="chip">Writing</span><span class="chip">Code</span>
+          </div>
+
+          <div class="dgrid">
+            <div class="task" style="margin:0">
+              <div class="kicker"><span>Design</span><span>2 days left</span></div>
+              <h4>Design a logo for my coffee shop</h4>
+              <div class="price-row"><span class="price">$250</span><small>≈ 3.4 SOL</small></div>
+              <span class="lock">🔒 locked · safe to −12%</span>
+            </div>
+            <div class="task" style="margin:0">
+              <div class="kicker"><span>Writing</span><span>today</span></div>
+              <h4>Write 5 product descriptions</h4>
+              <div class="price-row"><span class="price">$40</span><small>≈ 0.55 SOL</small></div>
+              <span class="lock">🔒 locked · safe to −12%</span>
+            </div>
+            <div class="task" style="margin:0">
+              <div class="kicker"><span>Code</span><span>5 days left</span></div>
+              <h4>Fix a bug in my Shopify checkout</h4>
+              <div class="price-row"><span class="price">$120</span><small>≈ 1.6 SOL</small></div>
+              <span class="lock">🔒 locked · safe to −12%</span>
+            </div>
+            <div class="task" style="margin:0">
+              <div class="kicker"><span>Video</span><span>3 days left</span></div>
+              <h4>Edit a 60-second product video</h4>
+              <div class="price-row"><span class="price">$180</span><small>≈ 2.4 SOL</small></div>
+              <span class="lock">🔒 locked · safe to −12%</span>
+            </div>
+            <div class="task" style="margin:0">
+              <div class="kicker"><span>Admin</span><span>today</span></div>
+              <h4>Enter 200 receipts into a spreadsheet</h4>
+              <div class="price-row"><span class="price">$60</span><small>≈ 0.8 SOL</small></div>
+              <span class="lock">🔒 locked · safe to −12%</span>
+            </div>
+            <div class="task" style="margin:0">
+              <div class="kicker"><span>Code</span><span>1 day left</span></div>
+              <h4>Add a contact form to my website</h4>
+              <div class="price-row"><span class="price">$90</span><small>≈ 1.2 SOL</small></div>
+              <span class="lock">🔒 locked · safe to −12%</span>
+            </div>
+          </div>
+          <div class="cg-chip"><i></i> Prices by Coingecko API · rates refresh every 60 seconds</div>
+        </main>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <span class="eyebrow">Why ours is not a recipe</span>
+    <h2 style="margin-top:10px">Side by side</h2>
+    <table class="cmp">
+      <thead><tr><th></th><th>Their four recipes</th><th>BountyStacks</th></tr></thead>
+      <tbody>
+        <tr><td>What it does</td><td>Reads prices and explains them</td><td class="yes">Moves real money between two people</td></tr>
+        <tr><td>Coingecko's role</td><td>A number on the screen</td><td class="yes">Decides how much crypto is locked in escrow, and what the worker is owed</td></tr>
+        <tr><td>Who it's for</td><td>Crypto users checking a wallet</td><td class="yes">A café owner who has never owned crypto</td></tr>
+        <tr><td>What the user owns at the end</td><td>A screenshot</td><td class="yes">A payment receipt they can prove</td></tr>
+        <tr><td>Can Coingecko copy it?</td><td>It already ships these</td><td class="yes">Not without becoming an escrow service — which their FAQ says they are not</td></tr>
+        <tr><td>Price risk</td><td>Displayed to you</td><td class="yes">Removed for the person doing the work</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="band" style="background:#fff;border-top:1px solid var(--line)">
+  <div class="wrap">
+    <span class="eyebrow">Build plan</span>
+    <h2 style="margin-top:10px">Three things ship. Two are optional.</h2>
+    <p class="lead small" style="margin-bottom:22px">Judges run it from the README on 15 Dec. Everything below is scoped to fit, in order.</p>
+    <div class="cards">
+      <div class="pcard">
+        <div class="n">01 · MUST SHIP</div>
+        <h3>Dollar-locked bounties</h3>
+        <p>Type a dollar amount → live SOL quote → volatility cushion from 7-day price history → escrow locked. Every card shows $ + SOL + coverage.</p>
+      </div>
+      <div class="pcard">
+        <div class="n">02 · MUST SHIP</div>
+        <h3>Plain-English flow</h3>
+        <p>Browse without a wallet. One button per screen. No crypto vocabulary anywhere a normal person looks. Mobile-first, thumb-sized targets.</p>
+      </div>
+      <div class="pcard">
+        <div class="n">03 · MUST SHIP</div>
+        <h3>Provable receipts</h3>
+        <p>Every paid job gets a public page: amount in dollars, amount in crypto at payout, both prices with provenance, and a link to the transaction.</p>
+      </div>
+      <div class="pcard">
+        <div class="n">04 · IF TIME</div>
+        <h3>Price-drop alarm</h3>
+        <p>If the coin falls past the cushion before approval, warn the poster <i>before</i> they approve, with a one-tap top-up.</p>
+      </div>
+      <div class="pcard">
+        <div class="n">05 · IF TIME</div>
+        <h3>Work cards</h3>
+        <p>A shareable public profile of everything someone has been paid for. Screenshot-friendly, link-preview ready.</p>
+      </div>
+      <div class="pcard">
+        <div class="n">OUT OF SCOPE</div>
+        <h3>Not in 11 days</h3>
+        <p>Email sign-in with an embedded wallet, fiat on-ramp, tokenised-stock payouts, disputes. Listed in the README as the roadmap, not faked in the demo.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    Static design mockup for review — no live data, all prices illustrative. Built for the Coingecko × Superteam Long Tail hackathon, Consumer Apps track. Data shown on any live screen will be attributed “Data by Coingecko API”.
+  </div>
+</footer>
+
+</body>
+</html>
