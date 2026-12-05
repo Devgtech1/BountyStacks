@@ -1,0 +1,25 @@
+import { db } from '@/lib/db/prisma';
+import type { BountyCardData } from '@/components/bounty/bounty-card';
+
+/** Open bounties for the Explore page and the landing preview. */
+export async function getOpenBounties(take = 30): Promise<BountyCardData[]> {
+  try {
+    const rows = await db.bounty.findMany({
+      where: { status: 'OPEN' },
+      orderBy: { createdAt: 'desc' },
+      take,
+    });
+
+    return rows.map((bounty) => ({
+      id: bounty.id,
+      title: bounty.title,
+      summary: bounty.summary,
+      category: bounty.category,
+      rewardSol: Number(bounty.rewardLamports) / 1e9,
+      deadline: bounty.deadline.toISOString(),
+      submissionCount: bounty.submissionCount,
+    }));
+  } catch {
+    return [];
+  }
+}

@@ -6,6 +6,7 @@ import { ThemeProvider } from '@/components/layout/theme-provider';
 import { SolanaWalletProvider } from '@/components/wallet/wallet-provider';
 import { Navbar } from '@/components/layout/navbar';
 import { SiteFooter } from '@/components/layout/footer';
+import { MobileTabBar } from '@/components/layout/mobile-tab-bar';
 
 export const metadata: Metadata = {
   title: 'BountyStacks — Do a thing. Get paid.',
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <Navbar />
             <main>{children}</main>
             <SiteFooter />
+            <MobileTabBar />
           </SolanaWalletProvider>
         </ThemeProvider>
       </body>

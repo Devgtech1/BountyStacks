@@ -7,6 +7,7 @@ import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { requirementsMessage, sha256Bytes } from '@/lib/solana/hash';
 import { MIN_REWARD_LAMPORTS, createTaskInstruction, taskPda } from '@/lib/solana/instructions';
 import { sendInstructions } from '@/lib/solana/send';
+import { ConnectButton } from '@/components/wallet/connect-button';
 
 const CATEGORIES = ['CODING', 'DESIGN', 'DOCS', 'BUG_FIX'] as const;
 const LAMPORTS_PER_SOL = 1_000_000_000n;
@@ -77,7 +78,7 @@ export default function CreateBounty() {
       const sessionData = await session.json();
 
       if (!session.ok || sessionData.wallet !== wallet.publicKey.toBase58()) {
-        throw new Error('Sign in with your wallet first using the button in the header.');
+        throw new Error('Sign in with your wallet first using the button above.');
       }
 
       const taskId = BigInt(Date.now());
@@ -128,6 +129,20 @@ export default function CreateBounty() {
         <h1 className="text-3xl font-extrabold">Post a bounty</h1>
         <p className="muted mt-2">Define the task, set the reward, and lock it in escrow.</p>
       </div>
+
+      {(!wallet.connected || !wallet.publicKey) && (
+        <div className="card mb-6 flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <b className="block text-sm">Connect a wallet to post</b>
+            <p className="muted mt-1 text-[13px] leading-6">
+              You need a wallet to lock the reward. It takes one signature, and nothing moves until you post.
+            </p>
+          </div>
+          <div className="shrink-0">
+            <ConnectButton />
+          </div>
+        </div>
+      )}
 
       <div className="grid lg:grid-cols-[1.7fr_1fr] gap-6">
         <form className="card p-6 md:p-8 space-y-5" onSubmit={submit}>

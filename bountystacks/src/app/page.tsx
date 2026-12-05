@@ -8,35 +8,13 @@ import {
   Wallet,
   Zap,
 } from 'lucide-react';
-import { BountyBrowser } from '@/components/bounty/bounty-browser';
-import type { BountyCardData } from '@/components/bounty/bounty-card';
+import { BountyCard, type BountyCardData } from '@/components/bounty/bounty-card';
 import { CoingeckoAttribution } from '@/components/coingecko/attribution';
-import { db } from '@/lib/db/prisma';
+import { getOpenBounties } from '@/lib/bounties';
 import { formatPercent, formatSol, formatUsd } from '@/lib/format';
 import { getSolPrice, type SolPrice } from '@/lib/pricing/sol';
 
 export const dynamic = 'force-dynamic';
-
-async function getBounties(): Promise<BountyCardData[]> {
-  try {
-    const rows = await db.bounty.findMany({
-      where: { status: 'OPEN' },
-      orderBy: { createdAt: 'desc' },
-      take: 30,
-    });
-    return rows.map((b) => ({
-      id: b.id,
-      title: b.title,
-      summary: b.summary,
-      category: b.category,
-      rewardSol: Number(b.rewardLamports) / 1e9,
-      deadline: b.deadline.toISOString(),
-      submissionCount: b.submissionCount,
-    }));
-  } catch {
-    return [];
-  }
-}
 
 const proofs = [
   {
@@ -163,9 +141,10 @@ function HeroArt({ bounty, price }: { bounty?: BountyCardData; price: SolPrice }
 }
 
 export default async function Home() {
-  const [bounties, price] = await Promise.all([getBounties(), getSolPrice()]);
+  const [bounties, price] = await Promise.all([getOpenBounties(), getSolPrice()]);
   const money = { usdPerSol: price.usd, cushion: price.cushion };
   const hero = bounties[0];
+  const preview = bounties.slice(0, 3);
 
   return (
     <div className="overflow-hidden">
@@ -184,7 +163,7 @@ export default async function Home() {
             No invoices, no chasing, no “it’s coming next week”.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link href="#bounties" className="btn btn-primary min-h-12 whitespace-nowrap">
+            <Link href="/bounties" className="btn btn-primary min-h-12 whitespace-nowrap">
               Browse bounties <ArrowRight size={17} />
             </Link>
             <Link href="/bounties/create" className="btn btn-secondary min-h-12 whitespace-nowrap">
@@ -193,7 +172,7 @@ export default async function Home() {
           </div>
           <p className="muted mt-5 text-xs">
             Looking around is free. No wallet needed.{' '}
-            <Link href="/prototype.html" className="font-semibold underline-offset-2 hover:underline" style={{ color: 'var(--green)' }}>
+            <Link href="/prototype.html" className="whitespace-nowrap font-semibold underline-offset-2 hover:underline" style={{ color: 'var(--green)' }}>
               Try it without a wallet →
             </Link>
           </p>
@@ -221,7 +200,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <section id="bounties" className="shell scroll-mt-8 py-16 md:py-20">
+      <section className="shell py-16 md:py-20">
         <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
           <div>
             <h2 className="text-3xl font-black tracking-[-.035em] sm:text-4xl">Open right now</h2>
@@ -231,13 +210,23 @@ export default async function Home() {
                 : 'Nothing is open yet. Post the first bounty and it will show up here.'}
             </p>
           </div>
-          <Link href="/bounties/create" className="btn btn-secondary shrink-0">
-            Post a bounty <ArrowUpRight size={16} />
-          </Link>
+          {bounties.length > 0 ? (
+            <Link href="/bounties" className="btn btn-secondary shrink-0">
+              See all bounties <ArrowRight size={16} />
+            </Link>
+          ) : (
+            <Link href="/bounties/create" className="btn btn-secondary shrink-0">
+              Post a bounty <ArrowUpRight size={16} />
+            </Link>
+          )}
         </div>
 
-        {bounties.length > 0 ? (
-          <BountyBrowser bounties={bounties} money={money} />
+        {preview.length > 0 ? (
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {preview.map((bounty) => (
+              <BountyCard key={bounty.id} bounty={bounty} money={money} />
+            ))}
+          </div>
         ) : (
           <div className="card px-6 py-12 text-center">
             <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl" style={{ background: 'var(--green-soft)', color: 'var(--green)' }}>
