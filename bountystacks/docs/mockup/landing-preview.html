@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BountyStacks — proposed landing page</title>
+<style>
+  :root{
+    --ink:#0c1116; --ink2:#2a333d; --muted:#5d6875; --faint:#8d98a6;
+    --line:#e3e8e5; --line2:#eef2f0; --bg:#fff;
+    --green:#0f7b4f; --green2:#0a5b3a; --soft:#e8f6ee; --softline:#c3e7d4;
+    --shadow:0 1px 2px rgba(12,17,22,.05),0 12px 34px -22px rgba(12,17,22,.4);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);font:400 15px/1.5 ui-sans-serif,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+
+  .landing{container-type:inline-size;background:#fff;color:var(--ink);font-size:15px}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 28px}
+
+  .nav{display:flex;align-items:center;gap:22px;padding:16px 0;border-bottom:1px solid var(--line2)}
+  .logo{display:flex;align-items:center;gap:8px;font-weight:780;letter-spacing:-.025em;font-size:16px}
+  .logo i{width:24px;height:24px;border-radius:7px;background:var(--green);color:#fff;display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:800}
+  .navlinks{display:flex;gap:20px;margin-left:auto;font-size:13.5px;font-weight:600;color:var(--ink2)}
+  .navlinks a{color:inherit;text-decoration:none}
+  .navcta{background:var(--green);color:#fff;font-size:13.5px;font-weight:680;padding:10px 16px;border-radius:11px;text-decoration:none}
+  .wallet{background:#fff;border:1px solid var(--line);border-radius:11px;padding:10px 14px;font:650 13px/1 inherit;color:var(--ink);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:7px}
+  .wallet:hover{border-color:var(--softline)}
+  .wallet[data-state="connected"]{background:var(--soft);border-color:var(--softline);color:var(--green2)}
+  .wallet[data-state="signed"]{background:#fff;border-color:var(--line);color:var(--ink2);font-variant-numeric:tabular-nums}
+  .wallet .live{width:7px;height:7px;border-radius:999px;background:var(--green);display:none}
+  .wallet[data-state="signed"] .live{display:inline-block}
+  .wallet .w-short{display:none}
+  .toast{position:fixed;left:50%;top:84px;transform:translate(-50%,-8px);background:#0c1116;color:#fff;font-size:12.5px;line-height:1.4;padding:10px 16px;border-radius:999px;box-shadow:0 12px 30px -10px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:.22s ease;z-index:99;max-width:calc(100% - 32px);text-align:center}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+
+  .hero{display:grid;grid-template-columns:1.05fr .95fr;gap:44px;align-items:center;padding:52px 0 34px}
+  .eyebrow{font:700 11px/1 ui-monospace,Menlo,monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--green)}
+  h1{font-size:clamp(40px,5.2vw,62px);line-height:1.02;letter-spacing:-.045em;font-weight:790;margin:14px 0 16px}
+  .sub{font-size:17px;line-height:1.55;color:var(--ink2);max-width:46ch;margin:0 0 26px}
+  .ctas{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .b1{background:var(--green);color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:14px 22px;border-radius:13px;display:inline-block}
+  .b2{color:var(--ink);text-decoration:none;font-weight:650;font-size:15px;padding:14px 18px;border-radius:13px;border:1px solid var(--line);background:#fff;display:inline-block}
+  .micro{font-size:12.5px;color:var(--faint);margin-top:14px}
+  .micro a{color:var(--green2);font-weight:600;text-decoration:none;border-bottom:1px solid var(--softline)}
+
+  .art{position:relative}
+  .jobcard{border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:var(--shadow);background:#fff}
+  .jobcard .meta,.j .meta{display:flex;justify-content:space-between;font-size:11.5px;color:var(--faint);margin-bottom:8px}
+  .jobcard h3{margin:0 0 12px;font-size:17px;letter-spacing:-.015em;font-weight:670;line-height:1.3}
+  .price{display:flex;align-items:baseline;gap:9px}
+  .price b{font-size:34px;font-weight:790;letter-spacing:-.04em}
+  .price span{font-size:12px;color:var(--faint)}
+  .lock{display:inline-flex;gap:5px;align-items:center;font-size:11.5px;font-weight:650;color:var(--green2);background:var(--soft);border:1px solid var(--softline);border-radius:999px;padding:5px 10px;margin-top:12px}
+  .lock svg,.proof .ic svg{width:12px;height:12px;flex:none}
+  .proof .ic svg{width:13px;height:13px;color:var(--green2)}
+  .paidcard{position:absolute;right:-14px;bottom:-26px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:0 18px 40px -20px rgba(12,17,22,.45);display:flex;align-items:center;gap:10px}
+  .paidcard .ok{width:28px;height:28px;border-radius:999px;background:var(--green);color:#fff;display:grid;place-items:center;font-size:13px;flex:none}
+  .paidcard b{display:block;font-size:13.5px;letter-spacing:-.01em}
+  .paidcard span{font-size:11px;color:var(--faint)}
+
+  .proofs{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line2);border-bottom:1px solid var(--line2);padding:26px 0;margin-top:14px}
+  .proof{padding:0 26px}
+  .proof + .proof{border-left:1px solid var(--line2)}
+  .proof b{display:block;font-size:14.5px;letter-spacing:-.015em;margin-bottom:4px;font-weight:700}
+  .proof p{margin:0;font-size:13px;color:var(--muted);line-height:1.5}
+  .proof .ic{width:26px;height:26px;border-radius:8px;background:var(--soft);border:1px solid var(--softline);display:grid;place-items:center;margin-bottom:10px;font-size:12px}
+
+  section.block{padding:46px 0 8px}
+  .sechead{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:20px}
+  h2{font-size:clamp(24px,3vw,32px);letter-spacing:-.035em;line-height:1.1;font-weight:770;margin:0}
+  .sechead a{font-size:13px;font-weight:650;color:var(--green2);text-decoration:none}
+
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .j{border:1px solid var(--line);border-radius:16px;padding:15px;background:#fff;box-shadow:0 1px 2px rgba(12,17,22,.04)}
+  .j h4{margin:0 0 10px;font-size:14.5px;line-height:1.32;letter-spacing:-.012em;font-weight:660}
+  .j .price b{font-size:24px}
+  .j .lock{font-size:10.5px;padding:4px 8px;margin-top:10px}
+
+  .how{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:6px}
+  .step .n{font:800 11px/1 ui-monospace,Menlo,monospace;color:var(--green);letter-spacing:.1em;margin-bottom:9px}
+  .step b{display:block;font-size:16px;letter-spacing:-.02em;margin-bottom:5px;font-weight:700}
+  .step p{margin:0;font-size:13.5px;color:var(--muted);line-height:1.55}
+
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center;background:#fbfdfb;border:1px solid var(--line2);border-radius:22px;padding:32px;margin:44px 0 0}
+  .split h2{font-size:clamp(22px,2.6vw,28px)}
+  .split p{font-size:14px;color:var(--muted);line-height:1.6;margin:10px 0 0;max-width:42ch}
+  .calc{border:1px solid var(--line);border-radius:16px;background:#fff;overflow:hidden}
+  .calc .r{display:flex;justify-content:space-between;gap:12px;padding:11px 15px;border-bottom:1px dashed var(--line2);font-size:13px}
+  .calc .r:last-child{border:0}
+  .calc .r span{color:var(--muted)}
+  .calc .r b{font-variant-numeric:tabular-nums;font-weight:650}
+  .calc .r b.good{color:var(--green2)}
+  .calc .r.total{background:#fbfdfb}
+  .fineprint{font-size:11.5px;color:var(--faint);line-height:1.5;margin:10px 0 0}
+  .attrib{font-size:10.5px;color:var(--faint);margin-top:10px;display:flex;align-items:center;gap:6px}
+  .attrib i{width:9px;height:9px;border-radius:3px;background:var(--green);display:inline-block}
+
+  .faq{display:grid;grid-template-columns:repeat(3,1fr);gap:26px;padding:44px 0 6px}
+  .faq div b{display:block;font-size:14px;letter-spacing:-.01em;margin-bottom:5px;font-weight:680}
+  .faq div p{margin:0;font-size:13px;color:var(--muted);line-height:1.55}
+
+  footer{border-top:1px solid var(--line2);margin-top:46px;padding:24px 0 30px;font-size:12.5px;color:var(--faint);display:flex;gap:18px;flex-wrap:wrap;align-items:center}
+
+  @container (max-width:900px){
+    .wrap{padding:0 20px}
+    .hero{grid-template-columns:1fr;gap:34px;padding:38px 0 30px}
+    .proofs,.grid,.how,.faq{grid-template-columns:1fr}
+    .proof{padding:14px 0}
+    .proof + .proof{border-left:0;border-top:1px solid var(--line2)}
+    .split{grid-template-columns:1fr;gap:22px;padding:22px}
+    .paidcard{right:8px;bottom:-18px}
+    .navlinks{display:none}
+    .nav{gap:10px}
+    .navcta{padding:10px 12px;font-size:13px}
+    .wallet{padding:10px 12px}
+    .wallet .w-long{display:none}
+    .wallet .w-short{display:inline}
+    h1{font-size:clamp(38px,10cqw,52px)}
+  }
+</style>
+</head>
+<body>
+<div class="landing">
+  <div class="wrap">
+    <nav class="nav">
+      <div class="logo"><i>B</i> BountyStacks</div>
+      <div class="navlinks">
+        <a href="#">Browse jobs</a>
+        <a href="#">How it works</a>
+        <a href="#">My jobs</a>
+      </div>
+      <button class="wallet" id="walletBtn" type="button" data-state="disconnected">
+        <span class="live"></span>
+        <span class="w-long">Connect wallet</span>
+        <span class="w-short">Connect</span>
+      </button>
+      <a class="navcta" href="#">Post a job</a>
+    </nav>
+
+    <div class="hero">
+      <div>
+        <div class="eyebrow">Good work deserves real pay</div>
+        <h1>Do a thing.<br>Get paid.</h1>
+        <p class="sub">Post a job in dollars. The money is locked before anyone starts, and it's paid the moment you approve. No invoices, no chasing, no &ldquo;it's coming next week&rdquo;.</p>
+        <div class="ctas">
+          <a class="b1" href="#">Browse jobs</a>
+          <a class="b2" href="#">Post a job &rarr;</a>
+        </div>
+        <p class="micro">Looking around is free. No wallet needed. <a href="https://bountystacks.vercel.app/prototype.html" target="_blank" rel="noopener">Try it without a wallet &rarr;</a></p>
+      </div>
+
+      <div class="art">
+        <div class="jobcard">
+          <div class="meta"><span>DESIGN</span><span>closes in 2 days</span></div>
+          <h3>Design a logo for my coffee shop</h3>
+          <div class="price"><b>$250</b><span>&asymp; 3.9 SOL</span></div>
+          <span class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="9.5" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg> $250 locked &middot; 12% price buffer</span>
+        </div>
+        <div class="paidcard">
+          <div class="ok">&#10003;</div>
+          <div><b>Paid $250.00</b><span>Price fell 7.3% &middot; still paid in full</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="proofs">
+      <div class="proof">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="9.5" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg></div>
+        <b>Money locked first</b>
+        <p>The cash sits in escrow before work starts. Not a promise.</p>
+      </div>
+      <div class="proof">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.2 2 4.6 13.4c-.3.4 0 .9.5.9h5.1l-1.4 7.2c-.1.6.7.9 1 .4l8.6-11.4c.3-.4 0-.9-.5-.9h-5.1l1.4-7.2c.1-.6-.7-.9-1-.4Z"/></svg></div>
+        <b>Approve means paid</b>
+        <p>One tap and it's sent. No second step, no 30-day terms.</p>
+      </div>
+      <div class="proof">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6l7-3Z"/><path d="M9 12l2 2 4-4"/></svg></div>
+        <b>The price can't shrink your pay</b>
+        <p>Jobs are priced in dollars. If the coin dips, a buffer covers it.</p>
+      </div>
+    </div>
+
+    <section class="block">
+      <div class="sechead">
+        <h2>Open right now</h2>
+        <a href="#">See all jobs &rarr;</a>
+      </div>
+      <div class="grid">
+        <div class="j"><div class="meta"><span>DESIGN</span><span>2 days</span></div><h4>Design a logo for my coffee shop</h4><div class="price"><b>$250</b><span>&asymp; 3.9 SOL</span></div><span class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="9.5" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg> covers dips to 12%</span></div>
+        <div class="j"><div class="meta"><span>WRITING</span><span>today</span></div><h4>Write 5 product descriptions</h4><div class="price"><b>$40</b><span>&asymp; 0.63 SOL</span></div><span class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="9.5" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg> covers dips to 12%</span></div>
+        <div class="j"><div class="meta"><span>CODE</span><span>5 days</span></div><h4>Fix a bug in my Shopify checkout</h4><div class="price"><b>$120</b><span>&asymp; 1.9 SOL</span></div><span class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="9.5" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg> covers dips to 12%</span></div>
+        <div class="j"><div class="meta"><span>VIDEO</span><span>3 days</span></div><h4>Edit a 60-second product video</h4><div class="price"><b>$180</b><span>&asymp; 2.8 SOL</span></div><span class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="9.5" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg> covers dips to 12%</span></div>
+        <div class="j"><div class="meta"><span>ADMIN</span><span>today</span></div><h4>Enter 200 receipts into a spreadsheet</h4><div class="price"><b>$60</b><span>&asymp; 0.94 SOL</span></div><span class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="9.5" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg> covers dips to 12%</span></div>
+        <div class="j"><div class="meta"><span>CODE</span><span>1 day</span></div><h4>Add a contact form to my website</h4><div class="price"><b>$90</b><span>&asymp; 1.4 SOL</span></div><span class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="9.5" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg> covers dips to 12%</span></div>
+      </div>
+      <p class="attrib"><i></i> Dollar prices and SOL conversions by Coingecko API &middot; updated a moment ago</p>
+    </section>
+
+    <section class="block">
+      <h2>How it works</h2>
+      <div class="how">
+        <div class="step"><div class="n">01</div><b>Say what you need</b><p>Write it like a text to a friend. Pick a dollar amount. We handle the crypto.</p></div>
+        <div class="step"><div class="n">02</div><b>Someone does it</b><p>They can see the money is already there &mdash; which is why good people show up.</p></div>
+        <div class="step"><div class="n">03</div><b>You approve, they're paid</b><p>One tap. The receipt is public, and anyone can check it.</p></div>
+      </div>
+    </section>
+
+    <div class="split">
+      <div>
+        <div class="eyebrow">The part nobody else does</div>
+        <h2 style="margin-top:12px">You're owed dollars,<br>not a number of coins.</h2>
+        <p>Most crypto jobs pay you in a coin. If it drops while you work, you lose money. Here the dollar amount is fixed, and the crypto in escrow is sized using live price data so a normal dip doesn't touch it.</p>
+        <p class="fineprint">Protection covers a fall of up to 12%. Beyond that the pot is what it is &mdash; and we show you the number before you post.</p>
+        <div class="attrib"><i></i> Data by Coingecko API</div>
+      </div>
+      <div class="calc">
+        <div class="r"><span>Agreed price</span><b>$250.00</b></div>
+        <div class="r"><span>Locked when posted</span><b>3.93 SOL &nbsp;($280.00)</b></div>
+        <div class="r"><span>Price at posting</span><b>$71.20</b></div>
+        <div class="r"><span>Price at payout</span><b>$66.00 &nbsp;(&minus;7.3%)</b></div>
+        <div class="r"><span>Paid to the worker</span><b class="good">$250.00</b></div>
+        <div class="r total"><span>Back to the poster</span><b>$9.55</b></div>
+      </div>
+    </div>
+
+    <div class="faq">
+      <div><b>What if the work is bad?</b><p>You don't approve, so nothing is paid and the money comes back to you. If you're stuck, open a dispute and a person looks at it.</p></div>
+      <div><b>Do I need to know about crypto?</b><p>No. You pick a dollar amount. The wallet part happens once, and we do the rest.</p></div>
+      <div><b>What does it cost?</b><p>Free to post, free to get paid. The only cost is the network fee, a fraction of a cent.</p></div>
+    </div>
+
+    <footer>
+      <span>&copy; 2026 BountyStacks</span>
+      <span>Data by Coingecko API</span>
+      <span>Running on Solana devnet &mdash; demo only, not real money</span>
+      <span>GitHub</span>
+    </footer>
+  </div>
+</div>
+<script>
+  // Wallet control: the real app has three states. Click to walk through them.
+  (function () {
+    const btn = document.getElementById('walletBtn');
+    if (!btn) return;
+    const longEl = btn.querySelector('.w-long');
+    const shortEl = btn.querySelector('.w-short');
+    const ADDR = '7xKX…9fQ2';
+    const order = ['disconnected', 'connected', 'signed'];
+    const label = {
+      disconnected: { long: 'Connect wallet', short: 'Connect' },
+      connected: { long: 'Sign in · ' + ADDR, short: ADDR },
+      signed: { long: ADDR + ' · Sign out', short: ADDR },
+    };
+    const note = {
+      connected: 'Wallet connected. Your wallet would ask you to approve this.',
+      signed: 'Signed in. No real signature was made — this is a mockup.',
+      disconnected: 'Signed out.',
+    };
+
+    const toast = document.createElement('div');
+    toast.className = 'toast';
+    toast.setAttribute('role', 'status');
+    document.body.appendChild(toast);
+    let timer;
+    function say(text) {
+      toast.textContent = text;
+      toast.classList.add('on');
+      clearTimeout(timer);
+      timer = setTimeout(() => toast.classList.remove('on'), 2600);
+    }
+
+    let index = 0;
+    btn.addEventListener('click', () => {
+      index = (index + 1) % order.length;
+      const state = order[index];
+      btn.dataset.state = state;
+      longEl.textContent = label[state].long;
+      shortEl.textContent = label[state].short;
+      say(note[state]);
+    });
+  })();
+
+  // Report height so the comparison page can size its iframe to the full page.
+  // Measure the page element, not scrollHeight: an iframe is never shorter than its viewport.
+  function reportHeight(){
+    const el = document.querySelector('.landing');
+    if (!el) return;
+    const h = Math.ceil(el.getBoundingClientRect().height);
+    try { parent.postMessage({ type: 'bs-height', h }, '*'); } catch (e) {}
+  }
+  window.addEventListener('load', reportHeight);
+  new ResizeObserver(reportHeight).observe(document.querySelector('.landing'));
+</script>
+</body>
+</html>
