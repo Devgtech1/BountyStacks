@@ -5,5 +5,5 @@ import '@solana/wallet-adapter-react-ui/styles.css';
 import { ThemeProvider } from '@/components/layout/theme-provider';
 import { SolanaWalletProvider } from '@/components/wallet/wallet-provider';
 import { Navbar } from '@/components/layout/navbar';
-export const metadata: Metadata = { title:'BountyStacks — Get work done. Get paid on-chain.', description:'A Solana-powered bounty platform with escrow and verifiable completion records.' };
+export const metadata: Metadata = { title:'BountyStacks — Do a thing. Get paid.', description:'Post a bounty in dollars. The money is locked before anyone starts, and it is paid the moment you approve. Dollar-priced work on Solana devnet.' };
 export default function RootLayout({children}:{children:ReactNode}) { return <html lang="en" suppressHydrationWarning><body><ThemeProvider><SolanaWalletProvider><Navbar/><main>{children}</main></SolanaWalletProvider></ThemeProvider></body></html>; }

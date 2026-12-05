@@ -2,23 +2,17 @@ import Link from 'next/link';
 import {
   ArrowRight,
   ArrowUpRight,
-  BadgeCheck,
-  Blocks,
-  BriefcaseBusiness,
   CheckCircle2,
-  ChevronRight,
-  CircleDollarSign,
-  Code2,
-  Fingerprint,
   LockKeyhole,
   ShieldCheck,
-  Sparkles,
   Wallet,
   Zap,
 } from 'lucide-react';
-import { BountyCardData } from '@/components/bounty/bounty-card';
 import { BountyBrowser } from '@/components/bounty/bounty-browser';
+import type { BountyCardData } from '@/components/bounty/bounty-card';
 import { db } from '@/lib/db/prisma';
+import { formatPercent, formatSol, formatUsd } from '@/lib/format';
+import { getSolPrice, type SolPrice } from '@/lib/pricing/sol';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,198 +37,299 @@ async function getBounties(): Promise<BountyCardData[]> {
   }
 }
 
-const principles = [
+const proofs = [
+  {
+    icon: LockKeyhole,
+    title: 'Money locked first',
+    body: 'The cash sits in escrow before anyone starts. Not a promise.',
+  },
+  {
+    icon: Zap,
+    title: 'Approve means paid',
+    body: 'One tap and it is sent. No second step, no thirty-day terms.',
+  },
   {
     icon: ShieldCheck,
-    title: 'Escrow before effort',
-    description: 'A bounty is funded before work begins. Contributors can see that the reward has been committed.',
-  },
-  {
-    icon: Fingerprint,
-    title: 'Proof you can verify',
-    description: 'Accepted work is tied to an on-chain completion record, not just a claim on a profile.',
-  },
-  {
-    icon: Wallet,
-    title: 'Your wallet, your payout',
-    description: 'Rewards are designed to move directly to the winning contributor’s Solana wallet.',
+    title: 'The price cannot shrink your pay',
+    body: 'Bounties are priced in dollars. If the coin dips, a buffer covers it.',
   },
 ];
 
-const categories = [
-  { label: 'Development', icon: Code2, detail: 'Ship code and product features' },
-  { label: 'Design', icon: Sparkles, detail: 'Create useful, thoughtful experiences' },
-  { label: 'Research', icon: Blocks, detail: 'Investigate ideas and ecosystems' },
-  { label: 'Community', icon: Zap, detail: 'Help Web3 projects grow' },
+const steps = [
+  ['01', 'Say what you need', 'Write it like a text to a friend. Pick a dollar amount. We handle the coin part.'],
+  ['02', 'Someone does it', 'They can see the money is already there, which is why good people show up.'],
+  ['03', 'You approve, they are paid', 'One tap. The receipt is public, and anyone can check it.'],
 ];
+
+const questions: [string, string][] = [
+  [
+    'What if the work is bad?',
+    'You do not approve, so nothing is paid and the money comes back to you. If you are stuck, open a dispute and a person looks at it.',
+  ],
+  [
+    'Do I need to know about crypto?',
+    'No. You pick a dollar amount. The wallet part happens once, and we do the rest.',
+  ],
+  [
+    'What does it cost?',
+    'Free to post, free to get paid. The only cost is the network fee, a fraction of a cent.',
+  ],
+];
+
+const EXAMPLE_USD = 250;
+const EXAMPLE_DROP = 0.073;
+
+/** The worked example on the price panel, recomputed from the live price. */
+function exampleMath(price: SolPrice) {
+  const lockedUsd = EXAMPLE_USD * (1 + price.cushion);
+  const lockedSol = lockedUsd / price.usd;
+  const payoutPrice = price.usd * (1 - EXAMPLE_DROP);
+  const escrowAtPayout = lockedSol * payoutPrice;
+  const returned = Math.max(0, escrowAtPayout - EXAMPLE_USD);
+
+  return { lockedUsd, lockedSol, payoutPrice, returned };
+}
+
+function PricePanel({ price }: { price: SolPrice }) {
+  const math = exampleMath(price);
+
+  return (
+    <div className="card overflow-hidden">
+      {[
+        ['Agreed price', formatUsd(EXAMPLE_USD, 2)],
+        ['Locked when posted', `${formatSol(math.lockedSol)} SOL (${formatUsd(math.lockedUsd, 2)})`],
+        ['Price at posting', formatUsd(price.usd, 2)],
+        ['Price at payout', `${formatUsd(math.payoutPrice, 2)} (−${Math.round(EXAMPLE_DROP * 1000) / 10}%)`],
+        ['Paid to the worker', formatUsd(EXAMPLE_USD, 2)],
+        ['Back to the poster', formatUsd(math.returned, 2)],
+      ].map(([label, value], index, rows) => (
+        <div
+          key={label}
+          className="flex items-baseline justify-between gap-3 px-4 py-3 text-[13px]"
+          style={{
+            borderBottom: index === rows.length - 1 ? undefined : '1px dashed var(--line)',
+            background: index === rows.length - 1 ? 'var(--surface)' : undefined,
+          }}
+        >
+          <span className="muted">{label}</span>
+          <b className="tabular-nums" style={{ color: label === 'Paid to the worker' ? 'var(--green)' : undefined }}>
+            {value}
+          </b>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function HeroArt({ bounty, price }: { bounty?: BountyCardData; price: SolPrice }) {
+  const amount = bounty ? bounty.rewardSol * price.usd : EXAMPLE_USD;
+  const sol = bounty ? bounty.rewardSol : amount / price.usd;
+  const title = bounty?.title ?? 'Design a logo for my coffee shop';
+  const category = bounty ? bounty.category.replace('_', ' ') : 'Design';
+  const footer = bounty ? 'open now' : 'example';
+
+  return (
+    <div className="relative mx-auto w-full max-w-[480px]">
+      <div className="card p-5">
+        <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-[.12em]">
+          <span className="muted">{category}</span>
+          <span className="muted">{footer}</span>
+        </div>
+        <h3 className="mt-2 text-lg font-extrabold leading-snug">{title}</h3>
+        <div className="mt-3 flex items-baseline gap-2">
+          <span className="text-[34px] font-black tracking-[-.04em]">{formatUsd(amount)}</span>
+          <span className="muted text-xs">≈ {formatSol(sol)} SOL</span>
+        </div>
+        <span
+          className="mt-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold"
+          style={{ background: 'var(--green-soft)', color: 'var(--green)' }}
+        >
+          <LockKeyhole size={12} /> {formatUsd(amount)} locked · {formatPercent(price.cushion)} price buffer
+        </span>
+      </div>
+
+      <div className="card absolute -bottom-7 right-2 flex items-center gap-3 p-3 pr-4 sm:-right-4">
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full" style={{ background: 'var(--green)', color: '#062417' }}>
+          <CheckCircle2 size={15} />
+        </span>
+        <span>
+          <b className="block text-[13px]">Paid {formatUsd(amount, 2)}</b>
+          <span className="muted text-[11px]">Price fell 7.3% · still paid in full</span>
+        </span>
+      </div>
+    </div>
+  );
+}
 
 export default async function Home() {
-  const bounties = await getBounties();
+  const [bounties, price] = await Promise.all([getBounties(), getSolPrice()]);
+  const money = { usdPerSol: price.usd, cushion: price.cushion };
+  const hero = bounties[0];
 
   return (
     <div className="overflow-hidden">
-      <section className="shell relative grid gap-12 pb-16 pt-16 md:grid-cols-[1.08fr_.92fr] md:items-center md:pb-24 md:pt-24">
-        <div className="pointer-events-none absolute -left-40 top-8 h-80 w-80 rounded-full opacity-30 blur-3xl" style={{ background: 'var(--green-soft)' }} />
-        <div className="relative z-10 max-w-2xl">
-          <div className="mb-7 inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-bold" style={{ borderColor: 'var(--line)', background: 'var(--surface)', color: 'var(--green)' }}>
-            <span className="h-2 w-2 rounded-full" style={{ background: 'var(--green)' }} />
-            BUILT ON SOLANA · DEVNET
-          </div>
-          <h1 className="max-w-2xl text-5xl font-black leading-[1.02] tracking-[-0.065em] sm:text-6xl lg:text-[76px]">
-            Good work deserves <span style={{ color: 'var(--green)' }}>real rewards.</span>
-          </h1>
-          <p className="muted mt-7 max-w-xl text-base leading-8 sm:text-lg">
-            BountyStacks brings Web3 builders and project teams together. Discover meaningful tasks, lock rewards in escrow, and make completed work verifiable on Solana.
+      <section className="shell grid gap-14 pb-20 pt-12 md:grid-cols-[1.05fr_.95fr] md:items-center md:pb-24 md:pt-16">
+        <div className="max-w-xl">
+          <p className="text-[11px] font-black uppercase tracking-[.18em]" style={{ color: 'var(--green)' }}>
+            Good work deserves real pay
           </p>
-          <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+          <h1 className="mt-4 text-5xl font-black leading-[1.02] tracking-[-.055em] sm:text-6xl lg:text-[68px]">
+            Do a thing.
+            <br />
+            Get paid.
+          </h1>
+          <p className="muted mt-6 max-w-lg text-base leading-8 sm:text-lg">
+            Post a bounty in dollars. The money is locked before anyone starts, and it is paid the moment you approve.
+            No invoices, no chasing, no “it’s coming next week”.
+          </p>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Link href="#bounties" className="btn btn-primary min-h-12">
-              Explore bounties <ArrowRight size={17} />
+              Browse bounties <ArrowRight size={17} />
             </Link>
             <Link href="/bounties/create" className="btn btn-secondary min-h-12">
               Post a bounty <ArrowUpRight size={17} />
             </Link>
           </div>
-          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-xs font-semibold muted">
-            <span className="inline-flex items-center gap-2"><CheckCircle2 size={15} style={{ color: 'var(--green)' }} /> Funded before work starts</span>
-            <span className="inline-flex items-center gap-2"><CheckCircle2 size={15} style={{ color: 'var(--green)' }} /> On-chain settlement</span>
-          </div>
+          <p className="muted mt-5 text-xs">
+            Looking around is free. No wallet needed.{' '}
+            <Link href="/prototype.html" className="font-semibold underline-offset-2 hover:underline" style={{ color: 'var(--green)' }}>
+              Try it without a wallet →
+            </Link>
+          </p>
         </div>
 
-        <div className="relative mx-auto w-full max-w-[510px]">
-          <div className="absolute -inset-5 rounded-[36px] opacity-50 blur-2xl" style={{ background: 'var(--green-soft)' }} />
-          <div className="card relative overflow-hidden p-5 sm:p-7">
-            <div className="flex items-center justify-between border-b pb-5" style={{ borderColor: 'var(--line)' }}>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[.16em] muted">The Bounty flow</p>
-                <p className="mt-1 text-lg font-extrabold">From task to transaction</p>
-              </div>
-              <div className="grid h-10 w-10 place-items-center rounded-2xl" style={{ background: 'var(--green-soft)', color: 'var(--green)' }}>
-                <Blocks size={20} />
-              </div>
-            </div>
-            <div className="space-y-3 py-5">
-              <div className="rounded-2xl border p-4" style={{ borderColor: 'var(--line)', background: 'var(--bg)' }}>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-xs font-bold muted">BOUNTY CREATED</span>
-                  <span className="rounded-full px-2.5 py-1 text-[10px] font-bold" style={{ background: 'var(--green-soft)', color: 'var(--green)' }}>OPEN</span>
-                </div>
-                <p className="mt-3 font-bold">Build a feature for a Solana dApp</p>
-                <p className="mt-1 text-xs muted">Clear scope · Reward committed · Deadline set</p>
-              </div>
-              <div className="flex justify-center"><div className="h-5 border-l-2 border-dashed" style={{ borderColor: 'var(--green)' }} /></div>
-              <div className="rounded-2xl border p-4" style={{ borderColor: 'var(--line)' }}>
-                <div className="flex items-center gap-3">
-                  <div className="grid h-9 w-9 place-items-center rounded-xl" style={{ background: 'var(--green-soft)', color: 'var(--green)' }}><LockKeyhole size={17} /></div>
-                  <div className="min-w-0 flex-1"><p className="text-sm font-bold">Reward secured in escrow</p><p className="mt-1 text-xs muted">Funds committed on Solana</p></div>
-                  <CheckCircle2 size={19} style={{ color: 'var(--green)' }} />
-                </div>
-              </div>
-              <div className="flex justify-center"><div className="h-5 border-l-2 border-dashed" style={{ borderColor: 'var(--green)' }} /></div>
-              <div className="rounded-2xl border p-4" style={{ borderColor: 'var(--line)' }}>
-                <div className="flex items-center gap-3">
-                  <div className="grid h-9 w-9 place-items-center rounded-xl" style={{ background: 'var(--green-soft)', color: 'var(--green)' }}><BadgeCheck size={17} /></div>
-                  <div className="min-w-0 flex-1"><p className="text-sm font-bold">Work reviewed and accepted</p><p className="mt-1 text-xs muted">One winning submission selected</p></div>
-                  <ArrowRight size={18} className="muted" />
-                </div>
-              </div>
-              <div className="flex justify-center"><div className="h-5 border-l-2 border-dashed" style={{ borderColor: 'var(--green)' }} /></div>
-              <div className="flex items-center justify-between gap-3 rounded-2xl p-4" style={{ background: 'var(--green)', color: '#062417' }}>
-                <div><p className="text-[10px] font-black uppercase tracking-[.15em] opacity-75">Final outcome</p><p className="mt-1 font-extrabold">Reward released to winner</p></div>
-                <div className="grid h-10 w-10 place-items-center rounded-full bg-black/10"><CircleDollarSign size={22} /></div>
-              </div>
-            </div>
-            <p className="text-center text-[11px] muted">Illustrative product flow · actual transactions require wallet approval</p>
-          </div>
+        <div className="pb-6">
+          <HeroArt bounty={hero} price={price} />
+          <p className="muted mt-11 text-center text-[11px]">
+            Example payout · running on devnet, so no real money moves
+          </p>
         </div>
       </section>
 
-      <section className="shell py-8 sm:py-10">
-        <div className="relative overflow-hidden rounded-[28px] p-7 sm:p-9" style={{ background: 'var(--green)', color: '#062417' }}>
-          <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full border-[32px] border-black/5" />
-          <div className="relative z-10 flex flex-col justify-between gap-6 md:flex-row md:items-center">
-            <div className="max-w-2xl">
-              <p className="text-xs font-black uppercase tracking-[.2em] opacity-70">Build something that counts</p>
-              <h2 className="mt-3 text-2xl font-black tracking-tight sm:text-3xl">Your skills can solve real problems.</h2>
-              <p className="mt-3 max-w-xl text-sm leading-7 opacity-80">Find a bounty, contribute, and earn SOL for work that gets accepted.</p>
-            </div>
-            <div className="flex shrink-0 flex-col gap-3 sm:flex-row">
-              <Link href="#bounties" className="btn border-transparent bg-[#062417] text-white">Browse bounties <ArrowRight size={16} /></Link>
-              <Link href="/bounties/create" className="btn border-black/15 bg-white/15 text-[#062417]">I’m a project creator</Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="border-y py-8" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
-        <div className="shell grid gap-5 sm:grid-cols-3">
-          {[
-            ['01', 'Discover', 'Find tasks from teams building on Web3.'],
-            ['02', 'Contribute', 'Deliver work against clear bounty requirements.'],
-            ['03', 'Earn', 'Receive the agreed reward when selected.'],
-          ].map(([n, title, desc]) => (
-            <div key={n} className="flex items-start gap-4">
-              <span className="text-sm font-black" style={{ color: 'var(--green)' }}>{n}</span>
-              <div><p className="font-extrabold">{title}</p><p className="muted mt-1 text-sm leading-6">{desc}</p></div>
+      <section className="shell">
+        <div className="grid gap-0 border-y py-7 md:grid-cols-3" style={{ borderColor: 'var(--line)' }}>
+          {proofs.map(({ icon: Icon, title, body }) => (
+            <div key={title} className="proof-cell px-0 py-4 md:px-7 md:py-0">
+              <div className="mb-3 grid h-7 w-7 place-items-center rounded-lg" style={{ background: 'var(--green-soft)', color: 'var(--green)' }}>
+                <Icon size={15} />
+              </div>
+              <b className="block text-[15px] tracking-[-.01em]">{title}</b>
+              <p className="muted mt-1 text-[13px] leading-6">{body}</p>
             </div>
           ))}
         </div>
       </section>
 
-      <section className="shell py-20 md:py-24">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="text-xs font-black uppercase tracking-[.2em]" style={{ color: 'var(--green)' }}>A better way to collaborate</p>
-          <h2 className="mt-4 text-3xl font-black tracking-tight sm:text-4xl">Opportunities should be clear. Payments should be fair.</h2>
-          <p className="muted mt-4 leading-7">BountyStacks is designed around a simple promise: make the agreement visible before the work begins, and make the outcome verifiable after it is done.</p>
+      <section id="bounties" className="shell scroll-mt-8 py-16 md:py-20">
+        <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+          <div>
+            <h2 className="text-3xl font-black tracking-[-.035em] sm:text-4xl">Open right now</h2>
+            <p className="muted mt-2 text-sm">
+              {bounties.length > 0
+                ? 'Every one of these is already funded.'
+                : 'Nothing is open yet. Post the first bounty and it will show up here.'}
+            </p>
+          </div>
+          <Link href="/bounties/create" className="btn btn-secondary shrink-0">
+            Post a bounty <ArrowUpRight size={16} />
+          </Link>
         </div>
-        <div className="mt-12 grid gap-4 md:grid-cols-3">
-          {principles.map(({ icon: Icon, title, description }) => (
-            <article className="card p-6 sm:p-7" key={title}>
-              <div className="grid h-12 w-12 place-items-center rounded-2xl" style={{ background: 'var(--green-soft)', color: 'var(--green)' }}><Icon size={22} /></div>
-              <h3 className="mt-5 text-lg font-extrabold">{title}</h3>
-              <p className="muted mt-2 text-sm leading-7">{description}</p>
-            </article>
-          ))}
-        </div>
+
+        {bounties.length > 0 ? (
+          <BountyBrowser bounties={bounties} money={money} />
+        ) : (
+          <div className="card px-6 py-12 text-center">
+            <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl" style={{ background: 'var(--green-soft)', color: 'var(--green)' }}>
+              <Wallet size={22} />
+            </div>
+            <h3 className="mt-4 text-lg font-extrabold">The first bounty starts here.</h3>
+            <p className="muted mx-auto mt-2 max-w-md text-sm leading-7">
+              Pick a dollar amount, write the task like a text message, and the money is locked before anyone starts.
+            </p>
+            <Link href="/bounties/create" className="btn btn-primary mt-6">
+              Post the first bounty <ArrowRight size={16} />
+            </Link>
+          </div>
+        )}
+
+        <p className="muted mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+          <span className="inline-block h-2 w-2 rounded-sm" style={{ background: 'var(--green)' }} />
+          {price.source === 'coingecko' ? (
+            <>
+              Dollar prices and SOL conversions by Coingecko API · 1 SOL = {formatUsd(price.usd, 2)}
+              {price.change24h !== null ? ` (${price.change24h >= 0 ? '+' : ''}${price.change24h.toFixed(1)}% today)` : ''}
+            </>
+          ) : (
+            <>Price feed unavailable right now, showing an indicative rate. Data by Coingecko API.</>
+          )}
+        </p>
       </section>
 
-      <section className="py-20" style={{ background: 'var(--surface)', borderTop: '1px solid var(--line)', borderBottom: '1px solid var(--line)' }}>
+      <section className="border-y py-14" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
         <div className="shell">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div><p className="text-xs font-black uppercase tracking-[.2em]" style={{ color: 'var(--green)' }}>What can you bring?</p><h2 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl">Put your skills to work.</h2><p className="muted mt-3 max-w-xl leading-7">From your first contribution to your next big build, find a place to make an impact.</p></div>
-            <Link href="#bounties" className="inline-flex items-center gap-2 text-sm font-bold" style={{ color: 'var(--green)' }}>Explore opportunities <ChevronRight size={17} /></Link>
-          </div>
-          <div className="mt-9 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {categories.map(({ label, icon: Icon, detail }) => (
-              <Link href="#bounties" key={label} className="card flex items-center gap-4 p-5 no-underline transition-transform hover:-translate-y-1">
-                <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl" style={{ background: 'var(--green-soft)', color: 'var(--green)' }}><Icon size={20} /></div>
-                <div><p className="font-extrabold">{label}</p><p className="muted mt-1 text-xs leading-5">{detail}</p></div>
-              </Link>
+          <h2 className="text-3xl font-black tracking-[-.035em] sm:text-4xl">How it works</h2>
+          <div className="mt-7 grid gap-7 md:grid-cols-3">
+            {steps.map(([number, title, body]) => (
+              <div key={number}>
+                <p className="text-[11px] font-black tracking-[.14em]" style={{ color: 'var(--green)' }}>{number}</p>
+                <b className="mt-2 block text-base tracking-[-.02em]">{title}</b>
+                <p className="muted mt-1.5 text-[13.5px] leading-6">{body}</p>
+              </div>
             ))}
           </div>
         </div>
       </section>
 
-      <section id="bounties" className="shell scroll-mt-8 py-20 md:py-24">
-        <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div><p className="text-xs font-black uppercase tracking-[.2em]" style={{ color: 'var(--green)' }}>The marketplace</p><h2 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl">Find your next bounty.</h2><p className="muted mt-3 text-sm leading-6">Explore live opportunities and choose work you can deliver.</p></div>
-          <Link href="/bounties/create" className="btn btn-secondary">Post a bounty <ArrowUpRight size={16} /></Link>
-        </div>
-        {bounties.length > 0 ? (
-          <BountyBrowser bounties={bounties} />
-        ) : (
-          <div className="card px-6 py-14 text-center sm:px-10">
-            <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl" style={{ background: 'var(--green-soft)', color: 'var(--green)' }}><BriefcaseBusiness size={24} /></div>
-            <h3 className="mt-5 text-xl font-extrabold">The next opportunity starts here.</h3>
-            <p className="muted mx-auto mt-2 max-w-md text-sm leading-7">There are no open bounties listed right now. If you are building something on Solana, publish the first task and invite contributors to take it on.</p>
-            <Link href="/bounties/create" className="btn btn-primary mt-6">Create the first bounty <ArrowRight size={16} /></Link>
+      <section className="shell py-16 md:py-20">
+        <div
+          className="grid items-center gap-8 rounded-[22px] border p-7 md:grid-cols-2 md:p-9"
+          style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}
+        >
+          <div>
+            <p className="text-[11px] font-black uppercase tracking-[.18em]" style={{ color: 'var(--green)' }}>
+              The part nobody else does
+            </p>
+            <h2 className="mt-3 text-2xl font-black leading-tight tracking-[-.035em] sm:text-3xl">
+              You are owed dollars,
+              <br />
+              not a number of coins.
+            </h2>
+            <p className="muted mt-3 max-w-md text-sm leading-7">
+              Most crypto jobs pay you in a coin. If it drops while you work, you lose money. Here the dollar amount is
+              fixed, and the coin in escrow is sized using live price data so a normal dip does not touch it.
+            </p>
+            <p className="muted mt-3 max-w-md text-[11.5px] leading-5">
+              Protection covers a fall of up to {formatPercent(price.cushion)}. Beyond that the pot is what it is, and we
+              show you the number before you post.
+            </p>
+            <p className="muted mt-4 flex items-center gap-2 text-[10.5px]">
+              <span className="inline-block h-2 w-2 rounded-sm" style={{ background: 'var(--green)' }} />
+              Data by Coingecko API
+            </p>
           </div>
-        )}
+          <PricePanel price={price} />
+        </div>
+      </section>
+
+      <section className="shell pb-16">
+        <div className="grid gap-7 md:grid-cols-3">
+          {questions.map(([question, answer]) => (
+            <div key={question}>
+              <b className="block text-sm tracking-[-.01em]">{question}</b>
+              <p className="muted mt-1.5 text-[13px] leading-6">{answer}</p>
+            </div>
+          ))}
+        </div>
       </section>
 
       <footer className="border-t py-8" style={{ borderColor: 'var(--line)' }}>
-        <div className="shell flex flex-col justify-between gap-4 text-xs muted sm:flex-row sm:items-center">
-          <p>© {new Date().getFullYear()} BountyStacks · Built by GTECH INNOVATION</p>
-          <div className="flex flex-wrap gap-5"><Link href="/verify" className="hover:underline">Verify a completion</Link><Link href="/dashboard/contributor" className="hover:underline">Contributor dashboard</Link><Link href="/bounties/create" className="hover:underline">Post a bounty</Link></div>
+        <div className="shell flex flex-col justify-between gap-3 text-xs sm:flex-row sm:items-center">
+          <p className="muted">© {new Date().getFullYear()} BountyStacks · Built by GTECH INNOVATION</p>
+          <div className="muted flex flex-wrap items-center gap-5">
+            <span>Data by Coingecko API</span>
+            <span>Running on Solana devnet — demo only, not real money</span>
+            <Link href="/verify" className="hover:underline">Verify a receipt</Link>
+          </div>
         </div>
       </footer>
     </div>
