@@ -130,7 +130,7 @@ function HeroArt({ bounty, price }: { bounty?: BountyCardData; price: SolPrice }
 
   return (
     <div className="relative mx-auto w-full max-w-[480px]">
-      <div className="card p-5">
+      <div className="card p-5 pb-12">
         <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-[.12em]">
           <span className="muted">{category}</span>
           <span className="muted">{footer}</span>
@@ -168,7 +168,7 @@ export default async function Home() {
 
   return (
     <div className="overflow-hidden">
-      <section className="shell grid gap-14 pb-20 pt-12 md:grid-cols-[1.05fr_.95fr] md:items-center md:pb-24 md:pt-16">
+      <section className="shell grid gap-14 pb-20 pt-12 lg:grid-cols-[1.05fr_.95fr] lg:items-center lg:pb-24 lg:pt-16">
         <div className="max-w-xl">
           <p className="text-[11px] font-black uppercase tracking-[.18em]" style={{ color: 'var(--green)' }}>
             Good work deserves real pay
@@ -183,10 +183,10 @@ export default async function Home() {
             No invoices, no chasing, no “it’s coming next week”.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link href="#bounties" className="btn btn-primary min-h-12">
+            <Link href="#bounties" className="btn btn-primary min-h-12 whitespace-nowrap">
               Browse bounties <ArrowRight size={17} />
             </Link>
-            <Link href="/bounties/create" className="btn btn-secondary min-h-12">
+            <Link href="/bounties/create" className="btn btn-secondary min-h-12 whitespace-nowrap">
               Post a bounty <ArrowUpRight size={17} />
             </Link>
           </div>
