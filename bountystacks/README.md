@@ -109,3 +109,22 @@ See [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md) for what is
 - The public Solana ledger is not private. Never put submission URLs, notes, or contents in program accounts or transaction logs.
 - A hash proves integrity, not confidentiality. Keep content off-chain and enforce access control server-side.
 - Have the program reviewed and tested before mainnet use. This repository targets Devnet only.
+
+## Price data and Coingecko attribution
+
+Live SOL/USD and the volatility-sized buffer come from the Coingecko API through `src/lib/pricing/sol.ts`.
+
+- Requests run **server-side only**. `COINGECKO_API_KEY` travels as the `x-cg-demo-api-key` header, never in a URL, a client bundle or a log line, and `/api/price` returns numbers only.
+- If the feed fails, the response says `source: "fallback"` and the UI labels the number as indicative. A fallback price is **never** attributed to Coingecko.
+- Attribution follows the Coingecko API Terms (clause 4.3) and the attribution guide: the exact phrase **“Powered by Coingecko”**, at 11px, hyperlinked to `https://www.coingecko.com/en/api`, next to any live price display. It is implemented once in `src/components/coingecko/attribution.tsx`.
+- We do not sell, rent or redistribute API access, and we do not use the Coingecko name or logo to suggest endorsement. The user-facing terms and privacy policy are at `/terms` and `/privacy`.
+- Responses are cached server-side for 60 seconds (`revalidate = 60`); the 7-day chart is cached for 30 minutes. Both are well inside the 24-hour ceiling in the API Terms.
+- The app uses the free Demo plan. If this project starts charging money, move to a paid plan that permits commercial use before launch.
+
+## Coingecko × Superteam Long Tail entry
+
+BountyStacks is entered in the **Consumer Apps** track (build window 1–15 December 2026).
+
+The new feature is **Dollar Lock**: a bounty is posted in dollars, the escrow is sized from live SOL/USD volatility, the worker is paid the dollar amount they agreed to, and any unused buffer returns to the poster.
+
+Status at the time of writing: the Coingecko pricing layer, dollar-first UI and volatility buffer are live; the Anchor instruction that releases the exact dollar amount and refunds the remainder is still in progress. See [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).

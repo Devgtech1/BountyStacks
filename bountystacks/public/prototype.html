@@ -126,7 +126,8 @@
   .tab.on{color:var(--green2)}
   .tab.on .ic{background:var(--green)}
 
-  .cg{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:var(--faint);margin-top:12px}
+  .cg{display:inline-flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:10.5px;color:var(--faint);margin-top:12px;line-height:1.5}
+  .cg a{color:inherit;text-decoration:underline;text-underline-offset:2px}
   .cg i{width:9px;height:9px;border-radius:3px;background:var(--green);display:inline-block}
 
   .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:var(--ink);color:#fff;font-size:13px;font-weight:550;padding:11px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:.2s;z-index:90;max-width:88vw;text-align:center}
@@ -241,7 +242,7 @@ function viewBrowse(){
       </button>`;
     }).join('') || `<p class="muted small">Nothing here yet.</p>`}
 
-    <div class="cg"><i></i> Prices by Coingecko API</div>
+    <div class="cg"><i></i> Example prices &middot; not live data</div>
   </div>
   ${tabbar('browse')}`;
 }
@@ -272,7 +273,7 @@ function viewTask(){
     <div class="field"><span class="lab">Due</span><span style="font-size:15px;font-weight:600">${t.due.replace('closes ','')}</span></div>
     <div class="field"><span class="lab">Posted by</span><span style="font-size:15px;font-weight:600">${esc(t.by)} &middot; ${t.rating} &#9733;</span></div>
 
-    <div class="cg"><i></i> ${money(t.usd)} &asymp; ${sol(q.sol)} &middot; Data by Coingecko API</div>
+    <div class="cg"><i></i> ${money(t.usd)} &asymp; ${sol(q.sol)} &middot; example rate, not live</div>
   </div>
   <div class="sticky-cta"><button class="btn" data-act="start" data-id="${t.id}">I can do this</button></div>`;
 }
@@ -294,7 +295,7 @@ function viewDo(){
     <div class="note" style="margin-bottom:11px"><b>2. Approve means paid.</b><br>The moment ${esc(t.by)} approves your work, it goes to you. There's no second step.</div>
     <div class="note"><b>3. The price can't shortchange you.</b><br>You're owed ${money(t.usd)}, not a number of coins. We sized it so a normal price dip doesn't touch it.</div>
 
-    <div class="cg"><i></i> Escrow ${sol(q.sol)} &asymp; ${money(t.usd)} &middot; Data by Coingecko API</div>
+    <div class="cg"><i></i> Escrow ${sol(q.sol)} &asymp; ${money(t.usd)} &middot; example rate, not live</div>
   </div>
   <div class="sticky-cta">
     <button class="btn" data-act="submit" data-id="${t.id}">Send my work</button>
@@ -367,7 +368,7 @@ function viewPaid(){
     <button class="btn ghost sm" style="margin-bottom:9px" data-act="toast" data-msg="Prototype: the real app links to the Solana transaction.">Verify on Solana &nearr;</button>
     <button class="btn sm" data-act="toast" data-msg="Prototype: work cards are a Phase 2 feature.">Share my work card</button>
 
-    <div class="cg"><i></i> Price at payout by Coingecko API</div>
+    <div class="cg"><i></i> Example payout rate &middot; not live</div>
   </div>
   <div class="sticky-cta"><button class="btn ghost" data-act="nav" data-v="browse">Back to jobs</button></div>`;
 }
@@ -496,7 +497,7 @@ function viewMine(){
     </div>`).join('')}
 
     <div class="note">This page is your CV. Anyone can open it and check every payment without trusting you or us.</div>
-    <div class="cg"><i></i> Dollar values at payout by Coingecko API</div>
+    <div class="cg"><i></i> Example values &middot; in the app, powered by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">Coingecko</a></div>
   </div>
   ${tabbar('mine')}`;
 }
@@ -509,7 +510,7 @@ function viewAbout(){
     </div>
     <div class="kicker" style="margin-bottom:8px">Read me first</div>
     <h2 class="h2" style="font-size:23px">What's real here, and what isn't</h2>
-    <p class="lead" style="margin-bottom:16px">This is a design prototype for the Coingecko &times; Superteam Long Tail hackathon. Be as blunt as you like.</p>
+    <p class="lead" style="margin-bottom:16px">This is an independent design prototype made for the Coingecko &times; Superteam Long Tail hackathon. Be as blunt as you like.</p>
 
     <div class="note" style="margin-bottom:11px">
       <b>Real:</b> the flow, the words, the layout, the maths, and the way prices are used.
@@ -529,7 +530,7 @@ function viewAbout(){
       <li>Would you post a job here instead of asking in a group chat?</li>
     </ul>
 
-    <div class="cg"><i></i> Data by Coingecko API</div>
+    <div class="cg"><i></i> This prototype uses fixed example prices. In the live app, prices are powered by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">Coingecko</a>.</div>
   </div>`;
 }
 

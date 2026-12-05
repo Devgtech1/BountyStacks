@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { BountyBrowser } from '@/components/bounty/bounty-browser';
 import type { BountyCardData } from '@/components/bounty/bounty-card';
+import { CoingeckoAttribution } from '@/components/coingecko/attribution';
 import { db } from '@/lib/db/prisma';
 import { formatPercent, formatSol, formatUsd } from '@/lib/format';
 import { getSolPrice, type SolPrice } from '@/lib/pricing/sol';
@@ -256,11 +257,15 @@ export default async function Home() {
           <span className="inline-block h-2 w-2 rounded-sm" style={{ background: 'var(--green)' }} />
           {price.source === 'coingecko' ? (
             <>
-              Dollar prices and SOL conversions by Coingecko API · 1 SOL = {formatUsd(price.usd, 2)}
-              {price.change24h !== null ? ` (${price.change24h >= 0 ? '+' : ''}${price.change24h.toFixed(1)}% today)` : ''}
+              <span>
+                1 SOL = {formatUsd(price.usd, 2)}
+                {price.change24h !== null ? ` (${price.change24h >= 0 ? '+' : ''}${price.change24h.toFixed(1)}% today)` : ''}
+              </span>
+              <span aria-hidden="true">·</span>
+              <CoingeckoAttribution />
             </>
           ) : (
-            <>Price feed unavailable right now, showing an indicative rate. Data by Coingecko API.</>
+            <>Live price feed unavailable — showing an indicative rate, not a live Coingecko quote.</>
           )}
         </p>
       </section>
@@ -300,11 +305,13 @@ export default async function Home() {
             </p>
             <p className="muted mt-3 max-w-md text-[11.5px] leading-5">
               Protection covers a fall of up to {formatPercent(price.cushion)}. Beyond that the pot is what it is, and we
-              show you the number before you post.
+              show you the number before you post. Rates are indicative and can move; nothing here is financial advice.
             </p>
-            <p className="muted mt-4 flex items-center gap-2 text-[10.5px]">
+            <p className="muted mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
               <span className="inline-block h-2 w-2 rounded-sm" style={{ background: 'var(--green)' }} />
-              Data by Coingecko API
+              <CoingeckoAttribution />
+              <span aria-hidden="true">·</span>
+              <span>Independent project — not affiliated with Coingecko.</span>
             </p>
           </div>
           <PricePanel price={price} />
@@ -321,17 +328,6 @@ export default async function Home() {
           ))}
         </div>
       </section>
-
-      <footer className="border-t py-8" style={{ borderColor: 'var(--line)' }}>
-        <div className="shell flex flex-col justify-between gap-3 text-xs sm:flex-row sm:items-center">
-          <p className="muted">© {new Date().getFullYear()} BountyStacks · Built by GTECH INNOVATION</p>
-          <div className="muted flex flex-wrap items-center gap-5">
-            <span>Data by Coingecko API</span>
-            <span>Running on Solana devnet — demo only, not real money</span>
-            <Link href="/verify" className="hover:underline">Verify a receipt</Link>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }
