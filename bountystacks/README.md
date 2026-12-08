@@ -139,6 +139,25 @@ python3 -c "import struct,sys;print(struct.unpack_from('<I',open(sys.argv[1],'rb
 file `version = 3`. See `docs/DEPLOYMENT.md` for the toolchain details. Keep the
 upgrade-authority keypair out of git.
 
+### Running the program tests on Windows + WSL
+
+The Anchor suite runs against a local validator. On a machine where the repo
+lives on the Windows drive and WSL is the Linux side, three things bite:
+
+- The validator's RocksDB ledger on a mounted Windows drive is slow to open, so
+  `[test] startup_wait = 20000` is set in `Anchor.toml`.
+- `ANCHOR_PROVIDER_URL` and `ANCHOR_WALLET` are not passed into Windows
+  `node.exe` from WSL, so run the suite with a **Linux** Node
+  (`npx ts-mocha -p ./programs/bountystacks/tsconfig.json -t 1000000 programs/bountystacks/tests/**/*.ts`)
+  against a validator you started yourself with `--upgradeable-program`, and
+  export both variables in that shell.
+- `target/types/bountystacks.ts` is generated, not committed. Create it with
+  `anchor idl type target/idl/bountystacks.json -o target/types/bountystacks.ts`
+  after a build.
+
+The full money path is also verified against deployed devnet by
+`npx tsx scripts/e2e.ts`, which needs no local validator.
+
 ## Security
 
 - Never commit `.env`, wallet keypairs, seed phrases or private keys.
@@ -146,6 +165,8 @@ upgrade-authority keypair out of git.
 - A hash proves integrity, not confidentiality. Keep content off-chain and enforce access control server-side.
 - Every write API verifies the corresponding on-chain transaction, signer and PDA before touching the database.
 - Payouts are re-priced server-side at acceptance and rejected if they drift more than 5% from the server's own Coingecko quote.
+- Every response carries a Content-Security-Policy that allows only self-hosted scripts and styles (plus the wallet modal's font), a `connect-src` limited to our own API, the devnet RPC and Coingecko, `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff`, a strict referrer policy and a restrictive Permissions-Policy. `X-Powered-By` is off. See `next.config.ts`.
+- Unexpected errors are mapped to a short user-facing message; raw infrastructure errors are logged, never returned.
 - Have the program reviewed and tested before mainnet use. This repository targets Devnet only.
 
 ## Price data and Coingecko attribution
