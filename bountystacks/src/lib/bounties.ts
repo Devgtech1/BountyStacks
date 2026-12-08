@@ -5,7 +5,9 @@ import type { BountyCardData } from '@/components/bounty/bounty-card';
 export async function getOpenBounties(take = 30): Promise<BountyCardData[]> {
   try {
     const rows = await db.bounty.findMany({
-      where: { status: 'OPEN' },
+      // Only Dollar Lock bounties belong here: they carry a dollar quote and a
+      // funded worker share. Older SOL-only tasks stay reachable by their URL.
+      where: { status: 'OPEN', usdCents: { gt: 0 } },
       orderBy: { createdAt: 'desc' },
       take,
     });

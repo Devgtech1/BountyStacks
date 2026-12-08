@@ -14,6 +14,10 @@ Last verified: 2026-12-07.
   `Completion.refundedLamports`, `usdCents`, `priceCents`, `payoutPriceCents`,
   `cushionBps`).
 - The site runs at **https://bountystacks.vercel.app**.
+- The live site (commit `7d368ef`) passed the same end-to-end flow against the
+  hosted Supabase database: bounty
+  `39TE2FCWVfopPc8cNwDH6wgpr4oKYKD2RtUGSiJgtf1E`, worker payout `169,434,090`
+  lamports, and a verify receipt that read `verified: true`.
 - The Anchor program builds an **SBPF v3** ELF with Solana CLI 4.4.2 /
   platform-tools v1.57 (Rust 1.95): `$HOME/bs-target-v3/deploy/bountystacks.so`,
   **237,208 bytes**, `e_flags = 3`.

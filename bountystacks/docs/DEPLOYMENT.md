@@ -26,6 +26,8 @@ securely; without it the program cannot be upgraded.
 | Vercel project | `gtech-innovation/bountystacks` (connected to the GitHub repo) |
 | Database | Supabase PostgreSQL 17, session pooler, `eu-west-1` |
 | Health check | `GET /api/health` → `{"ok":true,"database":"connected","network":"devnet"}` |
+| Live flow | verified on commit `7d368ef`: post → submit → accept → payout → verify receipt |
+| Coingecko key | optional server-side header; the public tier also returns live data |
 
 Vercel environment variables (Production, Preview, Development):
 `DATABASE_URL`, `SESSION_SECRET`, `SUBMISSION_ENCRYPTION_KEY`,

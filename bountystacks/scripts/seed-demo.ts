@@ -88,6 +88,20 @@ const DEMOS: Demo[] = [
     usd: 15,
     days: 14,
   },
+  {
+    title: 'Fix a broken link and two typos in the docs',
+    summary: 'Small, careful cleanup: one dead link and two spelling mistakes.',
+    description:
+      'Our docs site has one link that points at a page that no longer exists and two spelling mistakes a reader reported. Find them, fix them, and include a before and after in your submission. No redesign, no rewrites.',
+    criteria: [
+      'The dead link goes somewhere useful',
+      'Both typos are fixed',
+      'Submission lists what changed',
+    ],
+    category: 'BUG_FIX',
+    usd: 8,
+    days: 10,
+  },
 ];
 
 async function login(keypair: Keypair): Promise<string> {

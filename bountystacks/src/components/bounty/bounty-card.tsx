@@ -41,8 +41,9 @@ export function BountyCard({ bounty, money }: { bounty: BountyCardData; money?: 
       : money
         ? bounty.rewardSol * money.usdPerSol
         : null;
-  const workerSol = bounty.workerSol ?? bounty.rewardSol;
-  const cushion = bounty.cushionBps && bounty.cushionBps > 0 ? bounty.cushionBps / 10_000 : money?.cushion;
+  const workerSol = bounty.workerSol && bounty.workerSol > 0 ? bounty.workerSol : bounty.rewardSol;
+  // Only a stored quote has a real cushion; a legacy SOL bounty does not.
+  const cushion = bounty.cushionBps && bounty.cushionBps > 0 ? bounty.cushionBps / 10_000 : null;
 
   return (
     <article className="card flex flex-col gap-3.5 p-5" style={{ minHeight: 208 }}>
