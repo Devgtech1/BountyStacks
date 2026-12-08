@@ -4,6 +4,10 @@
 
 > **Status:** live on Solana **devnet** at https://bountystacks.vercel.app. Program `5n4acPr6EXFp1USWDxAtk3Fqiex9tsLa7yTK8wjHz4yg`. It is **not audited**, targets devnet only, and must not be used with real-value SOL.
 
+### On a phone
+
+A mobile browser has no wallet extension, so connect inside a wallet's own browser. Arrive in Chrome or Safari and **Connect wallet** explains that and hands the page to Phantom. Below 760px the whole navigation is a four-tab bar — Home, Explore, Post, Profile — and each tab is its own page.
+
 ## What Dollar Lock does
 
 Crypto prices move. A bounty posted as “1 SOL” can lose a third of its value before the work is delivered. Dollar Lock fixes that:
