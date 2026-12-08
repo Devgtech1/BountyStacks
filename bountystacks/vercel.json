@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "bounty-stacks.vercel.app" }],
+      "destination": "https://bountystacks.vercel.app/:path*",
+      "permanent": false
+    }
+  ]
+}
