@@ -21,6 +21,11 @@ Last verified: 2026-12-07.
 - The Anchor program builds an **SBPF v3** ELF with Solana CLI 4.4.2 /
   platform-tools v1.57 (Rust 1.95): `$HOME/bs-target-v3/deploy/bountystacks.so`,
   **237,208 bytes**, `e_flags = 3`.
+- The Anchor suite passes against a local validator: **10 passing**, covering
+  the quoted-dollar payout plus cushion refund, a payout below the floor, a
+  payout above escrow, escrow below the quote, a reward below the on-chain
+  minimum, a zero SOL price, self-submission, an expiry refund, a refund
+  blocked by a submission, and a refund signed by the wrong wallet.
 - That build is **deployed to devnet**: slot `530630979`, signature
   `2mBf5q8cn9A8yQYnWiw3XhzFN4ZzJG4tag8biBE9Y23Yht4UEpQHfKwEEYHkFBLJmmUqZNGXCD7u2HvHYmeyqtKg`.
   The on-chain program data was re-read from the RPC and confirms

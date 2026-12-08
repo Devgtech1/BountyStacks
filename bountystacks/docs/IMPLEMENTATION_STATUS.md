@@ -16,6 +16,9 @@ implementation or an independent review.
 - `scripts/e2e.ts` ran the whole money path on devnet against the deployed
   program: post with escrow, submit, accept, payout to the worker, cushion
   refund to the poster, and a verify receipt that read `verified: true`.
+- The Anchor test suite passes against a local validator (10 passing) using the
+  regenerated IDL, and the committed `target/idl/bountystacks.json` matches the
+  program's current instructions.
 - Browser transaction builders for `create_task`, `submit_solution`,
   `accept_submission` and `refund_expired_task` send real devnet transactions.
 - Server-side verification of the on-chain task/submission/completion accounts
