@@ -10,7 +10,9 @@ This is the exact procedure used to build, deploy and verify BountyStacks.
 | Program ID | `5n4acPr6EXFp1USWDxAtk3Fqiex9tsLa7yTK8wjHz4yg` |
 | Program data account | `DtarwshXPZ8DGMNdBJ9LXgNmHCXLLjGUZTUJEypoWxDf` |
 | Upgrade authority | `fDU4KBfU3LSwnGTfTMsZXRp673J7E5RVPz1nQb9WEsf` |
-| Deploy signature | `2jWCZPGZaoh1MtBooBkXd5zpm6ftXivjuUTt9tjoSXZqAc7QriZpbiBkvrFjPDZ4daBDk3neaXFkGdhqGcvXyxUu` |
+| Deploy signature | `2mBf5q8cn9A8yQYnWiw3XhzFN4ZzJG4tag8biBE9Y23Yht4UEpQHfKwEEYHkFBLJmmUqZNGXCD7u2HvHYmeyqtKg` |
+| Deploy slot | `530630979` |
+| Artifact | SBPF v3, 237,208 bytes, `e_flags = 3` |
 | Explorer | https://explorer.solana.com/address/5n4acPr6EXFp1USWDxAtk3Fqiex9tsLa7yTK8wjHz4yg?cluster=devnet |
 
 The upgrade authority keypair lives **outside** the repository. Back it up
@@ -35,12 +37,14 @@ Vercel environment variables (Production, Preview, Development):
 Install on Linux or WSL2 (Windows does not have the Solana SBF toolchain):
 
 ```bash
-sh -c "$(curl -sSfL https://release.anza.xyz/v2.1.0/install)"   # Solana CLI 2.1.0
+sh -c "$(curl -sSfL https://release.anza.xyz/v4.4.2/install)"  # Solana CLI 4.4.2
 cargo install --git https://github.com/coral-xyz/anchor --tag v0.31.1 anchor-cli --locked
 rustup toolchain install 1.86.0   # host toolchain for Anchor itself
 ```
 
 ## 2. Build
+
+For `anchor test` against a local validator, the normal host build is enough:
 
 ```bash
 cd bountystacks
@@ -48,31 +52,80 @@ anchor keys sync          # writes the generated program id into lib.rs
 anchor build              # -> target/deploy/bountystacks.so + target/idl/bountystacks.json
 ```
 
-`anchor keys sync` also rewrites the `[programs.devnet]` entry in
-`Anchor.toml`, but it can leave `[programs.localnet]` at the old id. If
-`anchor test` then fails with `DeclaredProgramIdMismatch`, set the localnet
-entry to the new keypair's pubkey by hand:
+### Devnet needs SBPF v3
 
-```bash
-solana-keygen pubkey target/deploy/bountystacks-keypair.json
+Devnet runs Agave 4.5, which refuses to deploy **SBPF v0** programs with:
+
+```
+Detected sbpf_version required by the executable which are not enabled
 ```
 
-**Important:** the SBF toolchain ships Rust 1.79, which cannot compile crates
-that need edition 2024 or a newer MSRV. `Cargo.lock` pins a compatible set
-(`anchor-lang = 0.31.1`, `blake3 1.5.5`, `indexmap 2.7.1`, `ahash 0.8.11`,
-`proc-macro-crate 3.2.0`, `zeroize 1.8.1`, the `wasm-bindgen 0.2.128` family,
-`unicode-segmentation 1.12.0`). Do not run a bare `cargo update`.
+The ELF header's `e_flags` field carries the required version as a plain
+number — `0`=v0, `1`=v1, `2`=v2, `3`=v3, `4`=v4 — and anything else is
+rejected as `SBPF reserved`. Solana CLI 2.1.0 cannot express v3: its `--arch`
+flag only knows `sbfv1`/`sbfv2` and writes a legacy `0x20` bit flag, which
+modern loaders treat as reserved. Build with CLI 4.4.2 or newer instead:
+
+```bash
+cargo-build-sbf --arch v3 --sbf-out-dir target/deploy
+```
+
+That uses platform-tools **v1.57** (Rust 1.95) and produces an ELF with
+`e_flags = 3`. Verify before deploying:
+
+```bash
+python3 -c "import struct,sys;print(struct.unpack_from('<I',open(sys.argv[1],'rb').read(),48)[0])" \
+  target/deploy/bountystacks.so   # must print 3
+```
+
+Note that `solana program deploy` validates the ELF locally, so an old CLI will
+reject a v3 build before it ever reaches the cluster.
+
+### MSRV pins
+
+`Cargo.lock` is pinned to a Rust 1.75-compatible set (`borsh 1.5.7`,
+`solana-program 2.0.25`, `anchor-lang 0.31.1`, lock file `version = 3`). The v1.57
+toolchain builds that set unchanged, so the pins are harmless — leave them
+alone unless you deliberately re-test a dependency bump.
+
+The checked-in lock still lists the `wasm-bindgen`/`web-sys` family at MSRV
+1.77. They are target-specific dependencies that are never built for SBF, so
+they do not affect the build.
 
 ## 3. Deploy
 
 ```bash
 solana config set --url https://api.devnet.solana.com
 solana balance                 # the deployer needs ~1.5 SOL
-anchor deploy --provider.cluster devnet
+solana program deploy target/deploy/bountystacks.so \
+  --program-id target/deploy/bountystacks-keypair.json \
+  --upgrade-authority .devnet/creator.json \
+  --max-sign-attempts 100
+```
+
+An upgrade needs the same again: the CLI writes the buffer in chunks, so it
+temporarily needs ~0.9 SOL of buffer rent for a ~237 KB program, refunded when
+the buffer closes. If a deploy fails mid-way the buffer is left behind; recover
+the rent with:
+
+```bash
+solana program close --buffers --authority .devnet/creator.json \
+  -k .devnet/creator.json --recipient .devnet/creator.json
+```
+
+If the new `.so` is larger than the program data account, extend it first:
+
+```bash
+solana program extend <PROGRAM_ID> 20480 -k .devnet/creator.json
 ```
 
 Devnet SOL must come from https://faucet.solana.com — the JSON-RPC faucet is
-closed. 2 SOL is enough to deploy this program (rent ~1.34 SOL).
+closed. 2 SOL covers the rent and a few upgrades.
+
+`anchor keys sync` rewrites the `[programs.devnet]` entry in `Anchor.toml` but
+can leave `[programs.localnet]` at the old id. If `anchor test` then fails with
+`DeclaredProgramIdMismatch`, set the localnet entry to the new keypair's pubkey
+by hand (`solana-keygen pubkey target/deploy/bountystacks-keypair.json`).
 
 ## 4. Database (Supabase)
 
@@ -88,6 +141,17 @@ npx prisma db push
 
 Prisma needs the direct/session connection for migrations; the app itself can
 use the same URL.
+
+If you cannot reach the database with Prisma (for example the connection string
+only exists in the Vercel dashboard), the Dollar Lock columns can be added by
+hand:
+
+```bash
+psql "$DATABASE_URL" -f prisma/sql/2026-12-dollar-lock.sql
+```
+
+or paste `prisma/sql/2026-12-dollar-lock.sql` into the Supabase SQL editor. Both
+statements use `ADD COLUMN IF NOT EXISTS`, so running them twice is harmless.
 
 ## 5. Web app (Vercel)
 

@@ -1,16 +1,27 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
+import { LockKeyhole, RefreshCw } from 'lucide-react';
 import { requirementsMessage, sha256Bytes } from '@/lib/solana/hash';
 import { MIN_REWARD_LAMPORTS, createTaskInstruction, taskPda } from '@/lib/solana/instructions';
 import { sendInstructions } from '@/lib/solana/send';
+import { quoteBounty } from '@/lib/pricing/quote';
+import { formatSol, formatUsd } from '@/lib/format';
+import { CoingeckoAttribution } from '@/components/coingecko/attribution';
 import { ConnectButton } from '@/components/wallet/connect-button';
 
 const CATEGORIES = ['CODING', 'DESIGN', 'DOCS', 'BUG_FIX'] as const;
-const LAMPORTS_PER_SOL = 1_000_000_000n;
+
+type PriceQuote = {
+  usd: number;
+  change24h: number | null;
+  cushion: number;
+  source: 'coingecko' | 'fallback';
+  updatedAt: string;
+};
 
 function describeError(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -27,10 +38,44 @@ export default function CreateBounty() {
   const [description, setDescription] = useState('');
   const [criteria, setCriteria] = useState('');
   const [deadline, setDeadline] = useState('');
-  const [reward, setReward] = useState('0.1');
+  const [usd, setUsd] = useState('25');
+  const [price, setPrice] = useState<PriceQuote | null>(null);
+  const [priceError, setPriceError] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+
+  async function loadPrice() {
+    setRefreshing(true);
+    try {
+      const response = await fetch('/api/price', { cache: 'no-store' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not load the live rate.');
+      setPrice(data as PriceQuote);
+      setPriceError('');
+    } catch (cause) {
+      setPriceError(cause instanceof Error ? cause.message : 'Could not load the live rate.');
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadPrice();
+    const timer = setInterval(() => void loadPrice(), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const quote = useMemo(
+    () => (price ? quoteBounty(Number(usd), price.usd, price.cushion) : null),
+    [usd, price]
+  );
+
+  const usdValue = Number(usd);
+  const usdLooksValid = Number.isFinite(usdValue) && usdValue >= 5;
+  const escrowTooSmall = quote !== null && quote.escrowLamports < MIN_REWARD_LAMPORTS;
+  const canQuote = quote !== null && usdLooksValid && !escrowTooSmall;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -39,6 +84,11 @@ export default function CreateBounty() {
 
     if (!wallet.publicKey) {
       setError('Connect your wallet first.');
+      return;
+    }
+
+    if (!price || !quote || !canQuote) {
+      setError('Wait for a live rate, then set a reward of at least $5.');
       return;
     }
 
@@ -54,13 +104,6 @@ export default function CreateBounty() {
 
     if (criteriaList.length > 20) {
       setError('Use at most 20 acceptance criteria.');
-      return;
-    }
-
-    const rewardLamports = BigInt(Math.round(Number(reward) * Number(LAMPORTS_PER_SOL)));
-
-    if (rewardLamports < MIN_REWARD_LAMPORTS) {
-      setError('The reward must be at least 0.05 SOL.');
       return;
     }
 
@@ -88,12 +131,15 @@ export default function CreateBounty() {
           creator: wallet.publicKey,
           taskId,
           requirementsHash: await sha256Bytes(requirementsMessage(description, criteriaList)),
-          rewardLamports,
+          rewardLamports: quote.escrowLamports,
+          usdCents: quote.usdCents,
+          priceCents: quote.priceCents,
+          cushionBps: quote.cushionBps,
           deadline: BigInt(Math.floor(deadlineDate.getTime() / 1000)),
         }),
       ]);
 
-      setMessage('Escrow funded on Solana. Saving your bounty…');
+      setMessage('Dollar Lock funded on Solana. Saving your bounty…');
 
       const response = await fetch('/api/bounties', {
         method: 'POST',
@@ -106,7 +152,10 @@ export default function CreateBounty() {
           category,
           acceptanceCriteria: criteriaList,
           deadline: deadlineDate.toISOString(),
-          rewardLamports: rewardLamports.toString(),
+          rewardLamports: quote.escrowLamports.toString(),
+          usdCents: quote.usdCents,
+          priceCents: quote.priceCents,
+          cushionBps: quote.cushionBps,
           txSignature: signature,
         }),
       });
@@ -126,8 +175,14 @@ export default function CreateBounty() {
   return (
     <div className="shell" style={{ padding: '52px 0 90px' }}>
       <div className="mb-7">
-        <h1 className="text-3xl font-extrabold">Post a bounty</h1>
-        <p className="muted mt-2">Define the task, set the reward, and lock it in escrow.</p>
+        <p className="text-[11px] font-black uppercase tracking-[.18em]" style={{ color: 'var(--green)' }}>
+          Dollar Lock
+        </p>
+        <h1 className="mt-2 text-3xl font-extrabold">Post a bounty</h1>
+        <p className="muted mt-2">
+          Name a dollar reward. We lock it in crypto with a volatility cushion, so the worker gets the dollars you
+          promised.
+        </p>
       </div>
 
       {(!wallet.connected || !wallet.publicKey) && (
@@ -229,21 +284,94 @@ export default function CreateBounty() {
             />
           </label>
 
-          <label className="block text-sm font-semibold">
-            Reward (SOL)
-            <input
-              type="number"
-              step="0.001"
-              min="0.05"
-              className="field mt-2"
-              value={reward}
-              onChange={(event) => setReward(event.target.value)}
-              required
-            />
-          </label>
+          <div className="rounded-2xl border p-5" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-2 text-sm font-semibold">
+                <LockKeyhole size={15} style={{ color: 'var(--green)' }} />
+                Dollar Lock reward
+              </span>
+              <button
+                type="button"
+                onClick={() => void loadPrice()}
+                className="muted inline-flex items-center gap-1.5 text-[11px] font-semibold"
+                disabled={refreshing}
+              >
+                <RefreshCw size={12} className={refreshing ? 'animate-spin' : undefined} />
+                {refreshing ? 'Refreshing' : 'Refresh rate'}
+              </button>
+            </div>
 
-          <button className="btn btn-primary w-full" disabled={busy}>
-            {busy ? 'Funding escrow…' : 'Create and fund bounty'}
+            <label className="mt-3 block text-sm font-semibold">
+              Worker gets (USD)
+              <div className="relative mt-2">
+                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold" style={{ color: 'var(--muted)' }}>
+                  $
+                </span>
+                <input
+                  type="number"
+                  step="1"
+                  min="5"
+                  inputMode="decimal"
+                  className="field"
+                  style={{ paddingLeft: 30 }}
+                  value={usd}
+                  onChange={(event) => setUsd(event.target.value)}
+                  required
+                />
+              </div>
+            </label>
+
+            <div className="mt-3 text-xs leading-6" aria-live="polite">
+              {price ? (
+                <>
+                  <span className="muted">
+                    1 SOL = {formatUsd(price.usd, 2)}
+                    {price.change24h !== null
+                      ? ` (${price.change24h >= 0 ? '+' : ''}${price.change24h.toFixed(1)}% today)`
+                      : ''}
+                    {' · '}
+                  </span>
+                  {price.source === 'coingecko' ? (
+                    <CoingeckoAttribution />
+                  ) : (
+                    <span className="muted">indicative rate — live Coingecko feed unavailable</span>
+                  )}
+                </>
+              ) : (
+                <span className="muted">{priceError || 'Loading the live rate…'}</span>
+              )}
+            </div>
+
+            {quote && (
+              <div className="mt-4 space-y-2 border-t pt-4 text-sm" style={{ borderColor: 'var(--line)' }}>
+                <div className="flex justify-between gap-3">
+                  <span className="muted">Worker receives</span>
+                  <strong>{formatUsd(quote.usdCents / 100, 2)}</strong>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <span className="muted">Volatility cushion ({(quote.cushionBps / 100).toFixed(0)}%)</span>
+                  <strong>{formatSol(Number(quote.cushionLamports) / 1e9)} SOL</strong>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <span className="muted">You lock now</span>
+                  <strong>{formatSol(Number(quote.escrowLamports) / 1e9)} SOL</strong>
+                </div>
+              </div>
+            )}
+
+            {escrowTooSmall && (
+              <p className="mt-3 text-xs" style={{ color: '#b45309' }}>
+                That is below the minimum escrow. Raise the dollar reward a little.
+              </p>
+            )}
+          </div>
+
+          <button className="btn btn-primary w-full" disabled={busy || !canQuote}>
+            {busy
+              ? 'Funding escrow…'
+              : quote
+                ? `Create and lock ${formatSol(Number(quote.escrowLamports) / 1e9)} SOL`
+                : 'Create and fund bounty'}
           </button>
 
           {message && (
@@ -260,24 +388,33 @@ export default function CreateBounty() {
         </form>
 
         <aside className="card p-6 h-fit">
-          <h2 className="font-bold text-xl">Summary</h2>
-          <div className="flex justify-between mt-5 text-sm">
-            <span className="muted">Reward</span>
-            <strong>{Number(reward || 0)} SOL</strong>
+          <h2 className="font-bold text-xl">How Dollar Lock works</h2>
+          <ol className="mt-5 space-y-4 text-sm leading-6">
+            <li>
+              <b>1. You promise dollars.</b>
+              <p className="muted mt-1">The worker sees a dollar amount, not a moving crypto number.</p>
+            </li>
+            <li>
+              <b>2. We lock crypto plus a cushion.</b>
+              <p className="muted mt-1">
+                The cushion is sized from recent volatility, so an ordinary dip cannot shortchange the worker.
+              </p>
+            </li>
+            <li>
+              <b>3. The cushion comes back.</b>
+              <p className="muted mt-1">
+                When you accept the work, the worker gets the dollar amount at the live rate. Whatever cushion is left
+                returns to you.
+              </p>
+            </li>
+          </ol>
+
+          <div className="mt-6 rounded-xl p-4 text-xs leading-6" style={{ background: 'var(--green-soft)', color: 'var(--green)' }}>
+            Free to post. The only cost is the Solana network fee. Devnet only — no real money.
           </div>
-          <div className="flex justify-between mt-3 text-sm">
-            <span className="muted">Network</span>
-            <strong>Devnet</strong>
-          </div>
-          <p className="muted text-sm leading-6 mt-5">
-            The reward is locked in escrow when the bounty is created. If nobody is accepted by the deadline and there
-            are no submissions, you can reclaim it.
-          </p>
-          <p className="muted text-xs mt-5">
-            One winner takes the full reward. Submission contents are private to the contributor and bounty creator.
-          </p>
-          <Link href="/" className="block mt-5 text-sm" style={{ color: 'var(--green)' }}>
-            Back to browse
+
+          <Link href="/bounties" className="block mt-5 text-sm font-semibold" style={{ color: 'var(--green)' }}>
+            Back to explore
           </Link>
         </aside>
       </div>

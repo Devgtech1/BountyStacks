@@ -1,44 +1,53 @@
 # Build status
 
-Last verified: 2026-11-29.
+Last verified: 2026-12-07.
 
 ## What is verified working
 
 - `npm ci` installs cleanly from the committed `package-lock.json`
   (regenerated with npm 10 so the optional `utf-8-validate` peers resolve the
   same way on CI as locally).
-- GitHub Actions workflow `.github/workflows/anchor.yml` passes end to end on
-  `main`: it builds the Anchor CLI from the `v0.31.1` tag, installs the JS
-  dependencies, checks Rust formatting, builds the program against a throwaway
-  localnet keypair, and runs the six-test escrow suite against a local
-  validator (`6 passing`).
-- `npm run lint` passes.
-- `npm run typecheck` (`prisma generate && tsc --noEmit`) passes.
-- `npm run build` produces a production Next.js build.
-- `npx prisma db push` applies the schema to a real PostgreSQL 17 database
-  (Supabase) and to local PostgreSQL 16.
-- The site is deployed at **https://bountystacks.vercel.app** and
-  `/api/health` reports `{"ok":true,"database":"connected","network":"devnet"}`.
-- The Next.js dev server serves the landing page, create page, bounty detail,
-  review page, verify page and the auth/bounty/submission APIs.
-- The Anchor program compiles with the Solana SBF toolchain and is deployed to
-  devnet:
-  - `target/deploy/bountystacks.so` (263 KB)
-  - `target/idl/bountystacks.json`
-- The end-to-end devnet flow passes: create (with escrow) → submit → accept
-  (winner paid) → verify the completion record.
+- `npx tsc --noEmit` passes.
+- `npx eslint src scripts` passes.
+- `npx prisma db push` applies the schema, including the Dollar Lock columns
+  (`Bounty.usdCents`, `priceCents`, `cushionBps`, `workerLamports`;
+  `Completion.refundedLamports`, `usdCents`, `priceCents`, `payoutPriceCents`,
+  `cushionBps`).
+- The site runs at **https://bountystacks.vercel.app**.
+- The Anchor program builds an **SBPF v3** ELF with Solana CLI 4.4.2 /
+  platform-tools v1.57 (Rust 1.95): `$HOME/bs-target-v3/deploy/bountystacks.so`,
+  **237,208 bytes**, `e_flags = 3`.
+- That build is **deployed to devnet**: slot `530630979`, signature
+  `2mBf5q8cn9A8yQYnWiw3XhzFN4ZzJG4tag8biBE9Y23Yht4UEpQHfKwEEYHkFBLJmmUqZNGXCD7u2HvHYmeyqtKg`.
+  The on-chain program data was re-read from the RPC and confirms
+  `e_flags = 3` inside the account.
 - Program ID: `5n4acPr6EXFp1USWDxAtk3Fqiex9tsLa7yTK8wjHz4yg`
+  - program data account `DtarwshXPZ8DGMNdBJ9LXgNmHCXLLjGUZTUJEypoWxDf`
+  - upgrade authority `fDU4KBfU3LSwnGTfTMsZXRp673J7E5RVPz1nQb9WEsf`
 
 ## Toolchain used
 
 - Node.js 20+, Next.js 15.5.x, Prisma 6.19.x
-- Solana CLI 2.1.0, Anchor CLI 0.31.1, platform-tools v1.43 (Rust 1.79)
-- The program pins `anchor-lang = 0.31.1` and several transitive crates in
-  `Cargo.lock` so the SBF toolchain's Rust 1.79 can compile them. Do not run a
-  bare `cargo update` without re-checking the MSRV of the new versions.
+- Solana CLI **4.4.2** (build + deploy), Anchor CLI 0.31.1 (tests only)
+- **Program build: `cargo-build-sbf --arch v3` (platform-tools v1.57, Rust
+  1.95), which emits SBPF v3.** Devnet runs Agave 4.5 and refuses anything
+  older with `Detected sbpf_version required by the executable which are not
+  enabled`.
+- The SBPF version lives in the ELF header's `e_flags` field as a plain number
+  (`0`=v0 … `4`=v4); anything else is `SBPF reserved`. Solana CLI 2.1.0 cannot
+  express v3 — its `--arch sbfv1|sbfv2` writes a legacy `0x20` bit flag that
+  both the cluster and its own deploy client reject, which is why the older
+  toolchain is no longer used.
+- `Cargo.lock` still carries a Rust 1.75-compatible set from the v1.42 era
+  (`borsh 1.5.7`, `solana-program 2.0.25`, `thiserror 1.0.69`,
+  `zeroize_derive 1.4.2`, `anchor-lang 0.31.1`) at lock file `version = 3`.
+  The v1.57 toolchain builds it unchanged, so the pins are harmless; leave them
+  alone unless a dependency bump is deliberately re-tested.
 
 ## Still outstanding
 
+- Re-run the GitHub Actions workflow (`.github/workflows/anchor.yml`) after the
+  Dollar Lock rewrite. The suite is now ten tests; it last ran green with six.
 - Point a custom domain at the Vercel project (optional).
 - Independent security review before any mainnet or real-value use.
 - Dispute resolution and platform fees are not implemented on-chain.

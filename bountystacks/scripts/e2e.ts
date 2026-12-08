@@ -22,6 +22,7 @@ import {
 } from '@solana/web3.js';
 import nacl from 'tweetnacl';
 import bs58 from 'bs58';
+import { fetchWithRetry } from '../src/lib/solana/retry-fetch';
 
 // Load .env, but let an explicitly provided environment win (e.g. when testing
 // the deployed app against a different database).
@@ -32,7 +33,10 @@ for (const line of readFileSync('.env', 'utf8').split('\n')) {
 
 const BASE = process.env.APP_URL || 'http://localhost:3000';
 const RPC = process.env.NEXT_PUBLIC_SOLANA_RPC_URL || 'https://api.devnet.solana.com';
-const connection = new Connection(RPC, 'confirmed');
+const connection = new Connection(RPC, {
+  commitment: 'confirmed',
+  fetch: fetchWithRetry as unknown as typeof fetch,
+});
 
 function loadKeypair(path: string): Keypair {
   return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(path, 'utf8')) as number[]));
@@ -112,6 +116,7 @@ async function main() {
     taskPda,
   } = await import('../src/lib/solana/instructions');
   const { requirementsMessage, sha256Bytes } = await import('../src/lib/solana/hash');
+  const { quoteBounty } = await import('../src/lib/pricing/quote');
 
   const creator = loadKeypair(process.env.CREATOR_KEYPAIR || '.devnet/creator.json');
   const contributor = await ensureContributor(creator);
@@ -129,9 +134,17 @@ async function main() {
 
   const description = 'Write a small TypeScript utility that formats lamports as SOL with three decimals.';
   const criteria = ['Handles zero and large values', 'Has at least one unit test', 'Documented in the README'];
-  const rewardLamports = BigInt(0.1 * LAMPORTS_PER_SOL);
   const deadline = BigInt(Math.floor(Date.now() / 1000) + 3600);
   const taskId = BigInt(Date.now());
+
+  const price = (await fetch(`${BASE}/api/price`).then((response) => response.json())) as {
+    usd?: number;
+    cushion?: number;
+  };
+  if (!price.usd || !price.cushion) throw new Error('could not load the live rate');
+
+  const quote = quoteBounty(10, price.usd, price.cushion);
+  if (!quote) throw new Error('could not quote the bounty');
 
   console.log('\n[1/4] Creating bounty with escrow...');
   const task = taskPda(creator.publicKey, taskId);
@@ -140,7 +153,10 @@ async function main() {
       creator: creator.publicKey,
       taskId,
       requirementsHash: await sha256Bytes(requirementsMessage(description, criteria)),
-      rewardLamports,
+      rewardLamports: quote.escrowLamports,
+      usdCents: quote.usdCents,
+      priceCents: quote.priceCents,
+      cushionBps: quote.cushionBps,
       deadline,
     })
   );
@@ -154,7 +170,10 @@ async function main() {
     category: 'CODING',
     acceptanceCriteria: criteria,
     deadline: new Date(Number(deadline) * 1000).toISOString(),
-    rewardLamports: rewardLamports.toString(),
+    rewardLamports: quote.escrowLamports.toString(),
+    usdCents: quote.usdCents,
+    priceCents: quote.priceCents,
+    cushionBps: quote.cushionBps,
     txSignature: createSignature,
   });
   console.log('    bounty:', task.toBase58());
@@ -185,13 +204,19 @@ async function main() {
   if (!submissionId) throw new Error('Creator could not see the submission.');
 
   const acceptTx = new Transaction().add(
-    acceptSubmissionInstruction({ creator: creator.publicKey, task, winner: contributor.publicKey })
+    acceptSubmissionInstruction({
+      creator: creator.publicKey,
+      task,
+      winner: contributor.publicKey,
+      payoutLamports: quote.workerLamports,
+    })
   );
   const acceptSignature = await sendAndConfirmTransaction(connection, acceptTx, [creator], { commitment: 'confirmed' });
 
   await api(`/api/submissions/${submissionId}/accept`, creatorCookie, {
     txSignature: acceptSignature,
     checkedCriteria: criteria.map(() => true),
+    payoutPriceCents: quote.priceCents,
   });
 
   console.log('\n[4/4] Verifying the completion record...');

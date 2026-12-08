@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { db } from '@/lib/db/prisma';
-import { lamportsToSol, shortWallet } from '@/lib/format';
+import { formatUsd, lamportsToSol, shortWallet } from '@/lib/format';
 import { BountyActions } from '@/components/bounty/bounty-actions';
 
 export const dynamic = 'force-dynamic';
@@ -52,11 +52,33 @@ export default async function BountyDetail({ params }: { params: Promise<{ id: s
         <aside className="space-y-4">
           <div className="card p-6">
             <span className="muted text-sm">Reward</span>
-            <div className="text-3xl font-extrabold mt-2">{lamportsToSol(bounty.rewardLamports)} SOL</div>
-            <p className="muted text-xs mt-2">Creator: {shortWallet(bounty.creatorWallet)}</p>
+            {bounty.usdCents > 0 ? (
+              <>
+                <div className="text-3xl font-extrabold mt-2">
+                  ${(bounty.usdCents / 100).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
+                </div>
+                <p className="muted text-xs mt-2">
+                  Paid as ≈ {lamportsToSol(bounty.workerLamports > 0n ? bounty.workerLamports : bounty.rewardLamports).toFixed(3)} SOL
+                  at {formatUsd(bounty.priceCents / 100, 2)}/SOL when posted.
+                </p>
+                <p
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-bold"
+                  style={{ background: 'var(--green-soft)', color: 'var(--green)' }}
+                >
+                  Dollar Lock · covered to &minus;{Math.round(bounty.cushionBps / 100)}%
+                </p>
+                <p className="muted text-xs mt-3">
+                  {lamportsToSol(bounty.rewardLamports).toFixed(3)} SOL is locked: the worker&apos;s share plus the
+                  cushion. Unused cushion returns to the creator.
+                </p>
+              </>
+            ) : (
+              <div className="text-3xl font-extrabold mt-2">{lamportsToSol(bounty.rewardLamports)} SOL</div>
+            )}
+            <p className="muted text-xs mt-3">Creator: {shortWallet(bounty.creatorWallet)}</p>
             <p className="muted text-xs mt-2">Deadline: {bounty.deadline.toLocaleString()}</p>
             <p className="muted text-xs mt-2">{bounty.submissionCount} submissions so far</p>
-            <p className="font-semibold text-sm mt-4">One winner takes the full reward.</p>
+            <p className="font-semibold text-sm mt-4">One winner gets the reward.</p>
           </div>
 
           <BountyActions

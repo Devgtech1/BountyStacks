@@ -101,8 +101,13 @@ function PricePanel({ price }: { price: SolPrice }) {
 }
 
 function HeroArt({ bounty, price }: { bounty?: BountyCardData; price: SolPrice }) {
-  const amount = bounty ? bounty.rewardSol * price.usd : EXAMPLE_USD;
-  const sol = bounty ? bounty.rewardSol : amount / price.usd;
+  const amount = bounty
+    ? bounty.usdCents && bounty.usdCents > 0
+      ? bounty.usdCents / 100
+      : bounty.rewardSol * price.usd
+    : EXAMPLE_USD;
+  const sol = bounty ? (bounty.workerSol ?? bounty.rewardSol) : amount / price.usd;
+  const shown = formatUsd(amount, Number.isInteger(amount) ? 0 : 2);
   const title = bounty?.title ?? 'Design a logo for my coffee shop';
   const category = bounty ? bounty.category.replace('_', ' ') : 'Design';
   const footer = bounty ? 'open now' : 'example';
@@ -116,14 +121,14 @@ function HeroArt({ bounty, price }: { bounty?: BountyCardData; price: SolPrice }
         </div>
         <h3 className="mt-2 text-lg font-extrabold leading-snug">{title}</h3>
         <div className="mt-3 flex items-baseline gap-2">
-          <span className="text-[34px] font-black tracking-[-.04em]">{formatUsd(amount)}</span>
+          <span className="text-[34px] font-black tracking-[-.04em]">{shown}</span>
           <span className="muted text-xs">≈ {formatSol(sol)} SOL</span>
         </div>
         <span
           className="mt-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold"
           style={{ background: 'var(--green-soft)', color: 'var(--green)' }}
         >
-          <LockKeyhole size={12} /> {formatUsd(amount)} locked · {formatPercent(price.cushion)} price buffer
+          <LockKeyhole size={12} /> {shown} locked · {formatPercent(price.cushion)} price buffer
         </span>
       </div>
 
@@ -132,7 +137,7 @@ function HeroArt({ bounty, price }: { bounty?: BountyCardData; price: SolPrice }
           <CheckCircle2 size={15} />
         </span>
         <span>
-          <b className="block text-[13px]">Paid {formatUsd(amount, 2)}</b>
+          <b className="block text-[13px]">Paid {shown}</b>
           <span className="muted text-[11px]">Price fell 7.3% · still paid in full</span>
         </span>
       </div>

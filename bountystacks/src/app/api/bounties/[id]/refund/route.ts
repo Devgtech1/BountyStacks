@@ -4,6 +4,7 @@ import { db } from '@/lib/db/prisma';
 import { getSession } from '@/lib/auth/session';
 import { solanaConnection } from '@/lib/solana/connection';
 import { programId, verifyProgramTransaction } from '@/lib/solana/verify';
+import { safeErrorMessage } from '@/lib/api/errors';
 
 const REFUNDED_STATUS = 2;
 
@@ -38,13 +39,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     await verifyProgramTransaction(body.txSignature, session.wallet, taskKey);
 
     const account = await solanaConnection.getAccountInfo(taskKey, 'confirmed');
-    if (!account || !account.owner.equals(programId()) || account.data.length < 102) {
+    if (!account || !account.owner.equals(programId()) || account.data.length < 128) {
       return NextResponse.json({ error: 'On-chain task account was not found.' }, { status: 409 });
     }
 
     const data = account.data;
     const creator = data.subarray(8, 40);
-    const status = data[100];
+    // creator 8 · task_id 40 · hash 48 · reward 80 · worker 88 · usd 96 ·
+    // price 104 · cushion 112 · deadline 114 · count 122 · status 126 · bump 127
+    const status = data[126];
 
     if (!creator.equals(new PublicKey(session.wallet).toBuffer()) || status !== REFUNDED_STATUS) {
       return NextResponse.json({ error: 'On-chain task is not in the refunded state.' }, { status: 409 });
@@ -55,7 +58,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ ok: true, signature: body.txSignature });
   } catch (error) {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Could not verify the refund.' },
+      { error: safeErrorMessage(error, 'Could not verify the refund right now. Please try again.') },
       { status: 400 }
     );
   }

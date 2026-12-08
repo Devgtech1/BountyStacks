@@ -5,8 +5,12 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { PublicKey } from '@solana/web3.js';
+import { RefreshCw } from 'lucide-react';
 import { acceptSubmissionInstruction } from '@/lib/solana/instructions';
 import { sendInstructions } from '@/lib/solana/send';
+import { payoutAtPrice, quoteFromStored } from '@/lib/pricing/quote';
+import { formatSol, formatUsd } from '@/lib/format';
+import { CoingeckoAttribution } from '@/components/coingecko/attribution';
 
 type Submission = {
   id: string;
@@ -15,6 +19,10 @@ type Submission = {
   creatorWallet: string;
   bountyStatus: string;
   rewardLamports: string;
+  workerLamports: string;
+  usdCents: number;
+  priceCents: number;
+  cushionBps: number;
   deadline: string;
   contributorWallet: string;
   status: string;
@@ -24,6 +32,12 @@ type Submission = {
   reviewerNote: string | null;
   criteria: string[];
   viewer: 'creator' | 'contributor';
+};
+
+type PriceQuote = {
+  usd: number;
+  cushion: number;
+  source: 'coingecko' | 'fallback';
 };
 
 function describeError(error: unknown): string {
@@ -38,6 +52,9 @@ export default function ReviewSubmission() {
   const router = useRouter();
   const [submission, setSubmission] = useState<Submission | null>(null);
   const [checked, setChecked] = useState<boolean[]>([]);
+  const [price, setPrice] = useState<PriceQuote | null>(null);
+  const [priceError, setPriceError] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -66,22 +83,89 @@ export default function ReviewSubmission() {
     };
   }, [id]);
 
+  async function loadPrice() {
+    setRefreshing(true);
+    try {
+      const response = await fetch('/api/price', { cache: 'no-store' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not load the live rate.');
+      setPrice(data as PriceQuote);
+      setPriceError('');
+    } catch (cause) {
+      setPriceError(cause instanceof Error ? cause.message : 'Could not load the live rate.');
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadPrice();
+    const timer = setInterval(() => void loadPrice(), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+
   const allChecked = useMemo(
     () => submission !== null && checked.length === submission.criteria.length && checked.every(Boolean),
     [checked, submission]
   );
 
+  const settlement = useMemo(() => {
+    if (!submission) return null;
+
+    const escrow = BigInt(submission.rewardLamports);
+
+    if (submission.usdCents <= 0) {
+      return {
+        payout: escrow,
+        refund: 0n,
+        usd: null as number | null,
+        locked: true,
+      };
+    }
+
+    const quote = quoteFromStored({
+      usdCents: submission.usdCents,
+      priceCents: submission.priceCents,
+      cushionBps: submission.cushionBps,
+    });
+
+    if (!quote) return { payout: escrow, refund: 0n, usd: null as number | null, locked: true };
+
+    if (!price) {
+      return {
+        payout: quote.workerLamports,
+        refund: escrow > quote.workerLamports ? escrow - quote.workerLamports : 0n,
+        usd: submission.usdCents / 100,
+        locked: true,
+      };
+    }
+
+    const payout = payoutAtPrice(quote, Math.round(price.usd * 100));
+    const capped = payout > escrow ? escrow : payout;
+
+    return {
+      payout: capped,
+      refund: escrow - capped,
+      usd: submission.usdCents / 100,
+      locked: false,
+    };
+  }, [submission, price]);
+
   async function accept() {
     setError('');
     setMessage('');
 
-    if (!submission) return;
+    if (!submission || !settlement) return;
     if (!wallet.publicKey) {
       setError('Connect your wallet first.');
       return;
     }
     if (!allChecked) {
       setError('Confirm every acceptance criterion before accepting.');
+      return;
+    }
+    if (submission.usdCents > 0 && !price) {
+      setError('Wait for the live rate before settling.');
       return;
     }
 
@@ -94,13 +178,18 @@ export default function ReviewSubmission() {
           creator: wallet.publicKey,
           task,
           winner: new PublicKey(submission.contributorWallet),
+          payoutLamports: settlement.payout,
         }),
       ]);
 
       const response = await fetch(`/api/submissions/${submission.id}/accept`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ txSignature: signature, checkedCriteria: checked }),
+        body: JSON.stringify({
+          txSignature: signature,
+          checkedCriteria: checked,
+          payoutPriceCents: price ? Math.round(price.usd * 100) : undefined,
+        }),
       });
       const data = await response.json();
 
@@ -177,9 +266,69 @@ export default function ReviewSubmission() {
                   ))}
                 </div>
 
+                {settlement && submission.usdCents > 0 && (
+                  <div className="mt-5 rounded-xl border p-4 text-sm" style={{ borderColor: 'var(--line)' }}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold">Dollar Lock settlement</span>
+                      <button
+                        type="button"
+                        onClick={() => void loadPrice()}
+                        className="muted inline-flex items-center gap-1 text-[11px] font-semibold"
+                        disabled={refreshing}
+                      >
+                        <RefreshCw size={11} className={refreshing ? 'animate-spin' : undefined} />
+                        {refreshing ? 'Refreshing' : 'Refresh'}
+                      </button>
+                    </div>
+
+                    <div className="mt-3 space-y-2">
+                      <div className="flex justify-between gap-3">
+                        <span className="muted">Worker receives</span>
+                        <strong>{settlement.usd !== null ? formatUsd(settlement.usd, 2) : '—'}</strong>
+                      </div>
+                      <div className="flex justify-between gap-3">
+                        <span className="muted">Paid in SOL</span>
+                        <strong>{formatSol(Number(settlement.payout) / 1e9, 3)} SOL</strong>
+                      </div>
+                      <div className="flex justify-between gap-3">
+                        <span className="muted">Cushion back to you</span>
+                        <strong>{formatSol(Number(settlement.refund) / 1e9, 3)} SOL</strong>
+                      </div>
+                    </div>
+
+                    <p className="muted mt-3 text-[11px] leading-5">
+                      {price ? (
+                        <>
+                          1 SOL = {formatUsd(price.usd, 2)}
+                          {price.source === 'coingecko' ? (
+                            <>
+                              {' · '}
+                              <CoingeckoAttribution />
+                            </>
+                          ) : (
+                            ' · indicative rate'
+                          )}
+                        </>
+                      ) : (
+                        priceError || 'Loading the live rate…'
+                      )}
+                    </p>
+                  </div>
+                )}
+
                 {submission.viewer === 'creator' && submission.status === 'SUBMITTED' && (
-                  <button className="btn btn-primary w-full mt-5" onClick={accept} disabled={busy || !allChecked}>
-                    {busy ? 'Releasing reward…' : 'Accept and pay contributor'}
+                  <button
+                    className="btn btn-primary w-full mt-5"
+                    onClick={accept}
+                    disabled={busy || !allChecked || (submission.usdCents > 0 && !price)}
+                  >
+                    {busy
+                      ? 'Releasing reward…'
+                      : submission.usdCents > 0 && !price
+                        ? 'Loading the live rate…'
+                        : settlement
+                          ? `Accept and pay ${formatSol(Number(settlement.payout) / 1e9, 3)} SOL`
+                          : 'Accept and pay contributor'}
                   </button>
                 )}
 

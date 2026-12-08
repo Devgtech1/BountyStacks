@@ -34,6 +34,12 @@ function i64(value: bigint): Buffer {
   return buffer;
 }
 
+function u16(value: number): Buffer {
+  const buffer = Buffer.alloc(2);
+  buffer.writeUInt16LE(value);
+  return buffer;
+}
+
 export function taskPda(creator: PublicKey, taskId: bigint): PublicKey {
   return PublicKey.findProgramAddressSync(
     [Buffer.from('task'), creator.toBuffer(), u64(taskId)],
@@ -56,11 +62,30 @@ export function createTaskInstruction(input: {
   creator: PublicKey;
   taskId: bigint;
   requirementsHash: Uint8Array;
+  /** Total escrow: the worker's share plus the volatility cushion. */
   rewardLamports: bigint;
+  /** The advertised dollar reward, in cents. */
+  usdCents: number;
+  /** The SOL/USD rate the reward was quoted at, in cents per SOL. */
+  priceCents: number;
+  /** The cushion locked on top, in basis points. */
+  cushionBps: number;
   deadline: bigint;
 }): TransactionInstruction {
   if (input.requirementsHash.length !== 32) {
     throw new Error('Requirements hash must be 32 bytes.');
+  }
+
+  if (!Number.isInteger(input.usdCents) || input.usdCents <= 0) {
+    throw new Error('Dollar amount must be a positive number of cents.');
+  }
+
+  if (!Number.isInteger(input.priceCents) || input.priceCents <= 0) {
+    throw new Error('SOL price must be a positive number of cents.');
+  }
+
+  if (!Number.isInteger(input.cushionBps) || input.cushionBps < 0 || input.cushionBps > 5_000) {
+    throw new Error('Cushion must be between 0% and 50%.');
   }
 
   return new TransactionInstruction({
@@ -75,6 +100,9 @@ export function createTaskInstruction(input: {
       u64(input.taskId),
       Buffer.from(input.requirementsHash),
       u64(input.rewardLamports),
+      u64(BigInt(input.usdCents)),
+      u64(BigInt(input.priceCents)),
+      u16(input.cushionBps),
       i64(input.deadline),
     ]),
   });
@@ -105,6 +133,8 @@ export function acceptSubmissionInstruction(input: {
   creator: PublicKey;
   task: PublicKey;
   winner: PublicKey;
+  /** The worker's share, quoted from the current rate by the app. */
+  payoutLamports: bigint;
 }): TransactionInstruction {
   return new TransactionInstruction({
     programId: programId(),
@@ -116,7 +146,7 @@ export function acceptSubmissionInstruction(input: {
       { pubkey: completionPda(input.task), isSigner: false, isWritable: true },
       { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
     ],
-    data: Buffer.from(DISCRIMINATOR.acceptSubmission),
+    data: Buffer.concat([DISCRIMINATOR.acceptSubmission, u64(input.payoutLamports)]),
   });
 }
 

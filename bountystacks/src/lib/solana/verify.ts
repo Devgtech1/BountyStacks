@@ -1,6 +1,24 @@
 import { PublicKey } from '@solana/web3.js';
 import { solanaConnection } from './connection';
 
+/**
+ * A checked, user-safe rejection from transaction verification. Anything else
+ * thrown by `verifyProgramTransaction` (RPC or decoding failures) is an
+ * infrastructure problem and must not be echoed to the browser.
+ */
+export class TransactionCheckError extends Error {}
+
+/**
+ * The fields we need from a compiled instruction. Legacy messages call these
+ * `accounts`, versioned messages call them `accountKeyIndexes`; both index into
+ * the account key list.
+ */
+type CompiledInstruction = {
+  programIdIndex: number;
+  accounts?: number[];
+  accountKeyIndexes?: number[];
+};
+
 export function programId(): PublicKey {
   const value = process.env.NEXT_PUBLIC_SOLANA_PROGRAM_ID;
 
@@ -20,13 +38,22 @@ export async function verifyProgramTransaction(
   signer: string,
   expectedAccount?: PublicKey
 ) {
-  const tx = await solanaConnection.getTransaction(signature, {
-    commitment: 'confirmed',
-    maxSupportedTransactionVersion: 0,
-  });
+  // A transaction the wallet just confirmed can take a moment to become
+  // queryable on another RPC node, so poll briefly before giving up.
+  let tx = null;
+
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
+    tx = await solanaConnection.getTransaction(signature, {
+      commitment: 'confirmed',
+      maxSupportedTransactionVersion: 0,
+    });
+
+    if (tx) break;
+    if (attempt < 5) await new Promise((resolve) => setTimeout(resolve, 1200));
+  }
 
   if (!tx || tx.meta?.err) {
-    throw new Error('Transaction is missing, failed, or not confirmed.');
+    throw new TransactionCheckError('Transaction is missing, failed, or not confirmed.');
   }
 
   const message = tx.transaction.message;
@@ -38,7 +65,7 @@ export async function verifyProgramTransaction(
   const staticKeys = messageKeys.staticAccountKeys ?? messageKeys.accountKeys;
 
   if (!staticKeys) {
-    throw new Error('Could not read transaction account keys.');
+    throw new TransactionCheckError('Could not read transaction account keys.');
   }
 
   const loadedKeys = [
@@ -54,16 +81,33 @@ export async function verifyProgramTransaction(
   );
 
   if (!signerPresent) {
-    throw new Error('The connected wallet did not sign this transaction.');
+    throw new TransactionCheckError('The connected wallet did not sign this transaction.');
   }
 
   const pid = programId();
-  if (!staticKeys.some((key) => key.equals(pid))) {
-    throw new Error('Transaction did not invoke the BountyStacks program.');
+
+  // Keys alone are not proof: any transaction can list the program id as an
+  // extra account. Require an instruction whose program id is actually ours,
+  // and (when a PDA is expected) that our instruction touches that PDA.
+  const instructions = ((message as unknown as { compiledInstructions?: CompiledInstruction[] })
+    .compiledInstructions ??
+    (message as unknown as { instructions?: CompiledInstruction[] }).instructions ??
+    []) as CompiledInstruction[];
+
+  const invoking = instructions.filter((ix) => staticKeys[ix.programIdIndex]?.equals(pid));
+
+  if (invoking.length === 0) {
+    throw new TransactionCheckError('Transaction did not invoke the BountyStacks program.');
   }
 
-  if (expectedAccount && !allKeys.some((key) => key.equals(expectedAccount))) {
-    throw new Error('Transaction did not include the expected BountyStacks account.');
+  if (
+    expectedAccount &&
+    !invoking.some((ix) => {
+      const indexes = ix.accountKeyIndexes ?? ix.accounts ?? [];
+      return indexes.some((index) => allKeys[index]?.equals(expectedAccount));
+    })
+  ) {
+    throw new TransactionCheckError('Transaction did not include the expected BountyStacks account.');
   }
 
   return tx;

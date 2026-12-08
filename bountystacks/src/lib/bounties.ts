@@ -16,6 +16,9 @@ export async function getOpenBounties(take = 30): Promise<BountyCardData[]> {
       summary: bounty.summary,
       category: bounty.category,
       rewardSol: Number(bounty.rewardLamports) / 1e9,
+      workerSol: Number(bounty.workerLamports) / 1e9,
+      usdCents: bounty.usdCents,
+      cushionBps: bounty.cushionBps,
       deadline: bounty.deadline.toISOString(),
       submissionCount: bounty.submissionCount,
     }));

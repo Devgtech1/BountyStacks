@@ -1,26 +1,53 @@
 # BountyStacks
 
-**Get work done. Get paid on-chain.** BountyStacks is a Solana-powered bounty marketplace. Creators publish a task with clear acceptance criteria and lock a SOL reward in escrow. Contributors compete by submitting solutions. The creator accepts one winner, the program pays that contributor, and a completion record can be checked independently on Solana.
+**Do a thing. Get paid.** BountyStacks is a Solana bounty board where the reward is written in **dollars**, not in a moving crypto number. A poster names a dollar amount and locks escrow; a worker does the job; the creator accepts one submission and the program pays the worker the dollars that were promised, refunding whatever cushion was not needed.
 
-> **Status:** deployed to Solana **devnet** and live at https://bountystacks.vercel.app. The Anchor program is at `5n4acPr6EXFp1USWDxAtk3Fqiex9tsLa7yTK8wjHz4yg`, the app uses Supabase PostgreSQL, and the create → submit → accept → verify flow has been exercised end to end on devnet. It is **not audited**, does not yet implement on-chain disputes or platform fees, and must not be used with real-value SOL. See `docs/BUILD_STATUS.md` and `docs/DEPLOYMENT.md`.
+> **Status:** live on Solana **devnet** at https://bountystacks.vercel.app. Program `5n4acPr6EXFp1USWDxAtk3Fqiex9tsLa7yTK8wjHz4yg`. It is **not audited**, targets devnet only, and must not be used with real-value SOL.
+
+## What Dollar Lock does
+
+Crypto prices move. A bounty posted as “1 SOL” can lose a third of its value before the work is delivered. Dollar Lock fixes that:
+
+1. **The poster promises dollars.** They enter `$25`. The app quotes SOL/USD from Coingecko and derives the worker's SOL share from that exact quote.
+2. **The escrow is sized from volatility.** The app measures seven-day SOL volatility, converts it to a cushion (clamped to 6–20%), and locks `worker share + cushion`.
+3. **Settlement re-prices the promise.** When the creator accepts, the worker receives the dollar amount at the live rate, clamped between an on-chain floor and the escrow balance.
+4. **The leftover cushion goes back.** The cushion is a deposit, not a fee. Unused cushion returns to the poster in the same transaction.
+
+Everything that decides how many lamports move is integer arithmetic on the same numbers the program sees. No float ever decides a payout.
+
+### The on-chain guarantee
+
+`create_task` stores `usd_cents`, `price_cents` and `cushion_bps`, and **derives** `worker_lamports` from them on-chain. The poster must escrow at least `worker_lamports × (10000 + cushion_bps) / 10000`.
+
+`accept_submission(payout_lamports)` requires:
+
+```text
+floor = worker_lamports × 10000 / (10000 + cushion_bps)
+floor ≤ payout_lamports ≤ available escrow
+```
+
+It pays the winner, refunds `available − payout` to the creator, and writes a `CompletionRecord` containing the dollar amount, quoted rate, cushion, payout and refund. A poster cannot accept work and then drain the escrow with a one-lamport payout, and cannot pay more than is locked.
+
+Because settlement is re-priced by the app (not by an on-chain oracle), the trust model is explicit: the program enforces the floor and ceiling, and the server independently re-prices at acceptance and rejects a payout more than 5% away from its own Coingecko quote. See “Known limitations”.
 
 ## Product rules
 
-- Open competition: multiple contributors may submit; one winner receives the full reward.
+- Open competition: multiple contributors may submit; one winner receives the reward.
 - Submission privacy: the contributor sees their own submission; the creator sees submissions for their own bounty; other users see only the count.
 - Private submission content is stored off-chain. Only SHA-256 hashes and public transaction facts belong on-chain.
-- The on-chain program prevents the creator from submitting to their own task and prevents accepting a task twice.
-- The contract expiry-refund instruction now rejects refunds if any on-chain submission exists. Such funds remain locked pending a future, audited dispute-resolution instruction.
-- The current minimum is a fixed **0.05 SOL placeholder**, not a USD/Pyth price check.
+- The program prevents the creator from submitting to their own task and prevents accepting a task twice.
+- The expiry-refund instruction rejects refunds if any on-chain submission exists. Such funds remain locked pending a reviewed dispute path.
+- Minimum escrow is **0.05 SOL** as a spam guard; the advertised reward is always the dollar amount.
 
 ## Stack
 
 - Next.js App Router, React, TypeScript and Tailwind CSS
 - Solana wallet adapter (Phantom and Solflare)
 - Anchor 0.31 / Rust program
-- PostgreSQL + Prisma
+- PostgreSQL + Prisma (Supabase in production)
 - Wallet-message authentication (signed nonce; no password)
 - AES-256-GCM encryption helper for private submission content
+- Coingecko API for SOL/USD and volatility (server-side only)
 
 ## Repository layout
 
@@ -30,9 +57,10 @@ src/components/          Shared navigation, wallet and bounty UI
 src/lib/auth/            Signed-wallet session helpers
 src/lib/crypto/          Private submission encryption helpers
 src/lib/db/              Prisma client
-src/lib/solana/          Solana RPC connection
+src/lib/pricing/         Coingecko client, quote and settlement math
+src/lib/solana/          RPC connection, PDAs, instruction builders
 prisma/schema.prisma     PostgreSQL schema
-programs/bountystacks/   Anchor program and tests
+programs/bountystacks/   Anchor program
 docs/                    Architecture, security and demo notes
 ```
 
@@ -52,6 +80,18 @@ docs/                    Architecture, security and demo notes
 5. Start the website: `npm run dev`.
 6. Visit `http://localhost:3000`.
 
+If PostgreSQL runs inside WSL2, Windows may stop reaching it at `localhost:5432`
+after WSL restarts (its port forwarding is not persistent). Either start the
+server from WSL, or point `DATABASE_URL` at the WSL address instead:
+
+```powershell
+wsl -e bash -lc "ip -4 addr show eth0 | grep -o 'inet [0-9.]*'"
+# then, in .env: postgresql://user:password@<that-ip>:5432/bountystacks?schema=public
+```
+
+The address changes when WSL restarts, so re-check it if the site reports
+`database: unavailable`.
+
 Generate secrets (PowerShell):
 
 ```powershell
@@ -61,53 +101,51 @@ Generate secrets (PowerShell):
 
 ## Anchor program
 
-The program ID in `Anchor.toml` and `lib.rs` is a placeholder Anchor development ID. Generate a fresh program keypair, update the program ID, and sync it before deployment:
+The program is deployed and upgradeable on devnet:
+
+| Item | Value |
+| --- | --- |
+| Program ID | `5n4acPr6EXFp1USWDxAtk3Fqiex9tsLa7yTK8wjHz4yg` |
+| ProgramData | `DtarwshXPZ8DGMNdBJ9LXgNmHCXLLjGUZTUJEypoWxDf` |
+| Cluster | devnet |
+
+Build and deploy:
 
 ```bash
-anchor keys list
-anchor keys sync
-anchor build
+anchor build          # host build, for `anchor test` against a local validator
 anchor test
-anchor deploy --provider.cluster devnet
 ```
 
-After deployment, replace `NEXT_PUBLIC_SOLANA_PROGRAM_ID` in the deployment environment and add the real Devnet program address plus its Solana Explorer link here. **No deployment address is claimed yet.**
+Devnet (Agave 4.5) only accepts **SBPF v3** programs, and the version is
+carried in the ELF header's `e_flags` field as a plain number
+(`0`=v0 … `4`=v4). Solana CLI 2.1.0 cannot produce it, so build with Solana
+CLI **4.4.2** or newer:
 
-## Backend administration and moderation
+```bash
+cargo-build-sbf --arch v3 --sbf-out-dir target/deploy   # -> e_flags = 3
+solana program deploy target/deploy/bountystacks.so \
+  --program-id target/deploy/bountystacks-keypair.json \
+  --upgrade-authority .devnet/creator.json --url devnet
+```
 
-- Configure `ADMIN_WALLET_ADDRESSES` with your administrator wallet public key(s). This is a server-only variable; never use a `NEXT_PUBLIC_` prefix.
-- Sign in with that wallet, then open `/admin`. Admin APIs enforce the allowlist server-side.
-- User status changes (active, suspended, banned), reports, dispute records and administrative audit events are persisted in PostgreSQL.
-- A recorded dispute decision does **not** transfer SOL. The Anchor program still needs a reviewed arbitration instruction before an administrator can safely release disputed escrow on-chain.
-- Moderation is an application access control, not a way to seize funds. Existing escrow remains controlled by program rules.
+Confirm the flag before deploying (offset 48, little-endian, must be `3`):
 
-## Important unfinished integration work
+```bash
+python3 -c "import struct,sys;print(struct.unpack_from('<I',open(sys.argv[1],'rb').read(),48)[0])" \
+  target/deploy/bountystacks.so
+```
 
-This initial source package is not yet an end-to-end functioning marketplace. Before accepting a hackathon submission, complete and verify:
-
-1. Build the Anchor program and fix any compiler/IDL issues.
-2. Complete Anchor client instruction construction and transaction confirmation in the Next.js create, submit, accept and refund flows; generate and configure the deployed IDL.
-3. Finish authenticated bounty/submission API routes and enforce creator/contributor access checks on every read and write.
-4. Add a production-grade encryption key management strategy; the current helper is a local starting point.
-5. Add database persistence only after verifying the corresponding on-chain transaction and PDA state.
-6. Add integration tests for unauthorized reads, multiple submissions, expiry/refund, wrong winner, double acceptance and replayed signatures.
-7. Implement and audit the on-chain dispute-resolution and platform-fee instructions; the current contract does not yet collect platform revenue or resolve contested escrow.
-8. Configure a production Postgres provider, deploy the web app, and test with fresh Devnet wallets.
-9. Record a real demo video only after the deployed flow works.
-
-## Escrow policy decision required
-
-The supplied mockup contains two different rules: page 2 says the creator gets funds back if the deadline passes without an accepted solution; page 8 says that if the creator does nothing during a review period, the reward is released to the contributor automatically. These are materially different financial outcomes. The initial contract follows the safer explicit rule: **creator can reclaim after the task deadline if no winner has been accepted**. It does not implement automatic payout to an unreviewed submission. Do not change this without an explicit product decision and a secure deterministic rule.
-
-## Current implementation status
-
-See [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md) for what is implemented in this revision and the remaining Devnet, smart-contract, security and deployment work.
+`--arch v3` uses platform-tools v1.57 (Rust 1.95); `Cargo.lock` stays at lock
+file `version = 3`. See `docs/DEPLOYMENT.md` for the toolchain details. Keep the
+upgrade-authority keypair out of git.
 
 ## Security
 
 - Never commit `.env`, wallet keypairs, seed phrases or private keys.
 - The public Solana ledger is not private. Never put submission URLs, notes, or contents in program accounts or transaction logs.
 - A hash proves integrity, not confidentiality. Keep content off-chain and enforce access control server-side.
+- Every write API verifies the corresponding on-chain transaction, signer and PDA before touching the database.
+- Payouts are re-priced server-side at acceptance and rejected if they drift more than 5% from the server's own Coingecko quote.
 - Have the program reviewed and tested before mainnet use. This repository targets Devnet only.
 
 ## Price data and Coingecko attribution
@@ -121,10 +159,19 @@ Live SOL/USD and the volatility-sized buffer come from the Coingecko API through
 - Responses are cached server-side for 60 seconds (`revalidate = 60`); the 7-day chart is cached for 30 minutes. Both are well inside the 24-hour ceiling in the API Terms.
 - The app uses the free Demo plan. If this project starts charging money, move to a paid plan that permits commercial use before launch.
 
+## Known limitations
+
+- **No on-chain price oracle.** Settlement uses a creator-signed payout bounded by the on-chain floor and escrow. The server re-prices and rejects drift, but a determined poster could still settle at the floor during a large SOL rally. A Pyth/Switchboard feed is the next step; the devnet legacy Pyth SOL/USD feed was stale when this was built.
+- **No on-chain disputes.** A dispute opens an off-chain record that a person reviews. Escrow with existing submissions cannot be refunded through the expiry path.
+- **No platform fee.** Posting and getting paid are free apart from the Solana network fee.
+- **Devnet only, not audited.**
+
 ## Coingecko × Superteam Long Tail entry
 
 BountyStacks is entered in the **Consumer Apps** track (build window 1–15 December 2026).
 
 The new feature is **Dollar Lock**: a bounty is posted in dollars, the escrow is sized from live SOL/USD volatility, the worker is paid the dollar amount they agreed to, and any unused buffer returns to the poster.
 
-Status at the time of writing: the Coingecko pricing layer, dollar-first UI and volatility buffer are live; the Anchor instruction that releases the exact dollar amount and refunds the remainder is still in progress. See [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
+- **Coingecko's role:** SOL/USD spot and seven-day history power the quote, the cushion and the settlement re-price. The product cannot function without that data.
+- **Solana's role:** escrow, the dollar promise, the payout floor and the refund all settle in one devnet transaction, with a public completion receipt.
+- **Why it fits the long tail:** small tasks in emerging markets are priced in local dollars, not in SOL. Dollar-denominated bounties make a $5–$50 job understandable to someone who has never held crypto.

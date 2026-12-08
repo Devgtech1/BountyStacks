@@ -7,7 +7,14 @@ export type BountyCardData = {
   title: string;
   summary: string;
   category: string;
+  /** Total escrow in SOL, used when a bounty predates dollar pricing. */
   rewardSol: number;
+  /** The worker's share at the quoted rate. */
+  workerSol?: number;
+  /** The advertised dollar reward, in cents. */
+  usdCents?: number;
+  /** The cushion this bounty locked, in basis points. */
+  cushionBps?: number;
   deadline: string;
   submissionCount: number;
 };
@@ -28,7 +35,14 @@ const categoryClass: Record<string, string> = {
 
 export function BountyCard({ bounty, money }: { bounty: BountyCardData; money?: MoneyContext }) {
   const daysLeft = Math.max(0, Math.ceil((new Date(bounty.deadline).getTime() - Date.now()) / 86_400_000));
-  const usd = money ? bounty.rewardSol * money.usdPerSol : null;
+  const usd =
+    bounty.usdCents && bounty.usdCents > 0
+      ? bounty.usdCents / 100
+      : money
+        ? bounty.rewardSol * money.usdPerSol
+        : null;
+  const workerSol = bounty.workerSol ?? bounty.rewardSol;
+  const cushion = bounty.cushionBps && bounty.cushionBps > 0 ? bounty.cushionBps / 10_000 : money?.cushion;
 
   return (
     <article className="card flex flex-col gap-3.5 p-5" style={{ minHeight: 208 }}>
@@ -54,17 +68,17 @@ export function BountyCard({ bounty, money }: { bounty: BountyCardData; money?: 
         ) : (
           <div className="flex items-baseline gap-2">
             <span className="text-2xl font-black tracking-[-.03em]">{formatUsd(usd)}</span>
-            <span className="muted text-xs">≈ {formatSol(bounty.rewardSol)} SOL</span>
+            <span className="muted text-xs">≈ {formatSol(workerSol)} SOL</span>
           </div>
         )}
-        {money && (
+        {cushion ? (
           <span
             className="mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-bold"
             style={{ background: 'var(--green-soft)', color: 'var(--green)' }}
           >
-            <LockKeyhole size={11} /> covered to &minus;{formatPercent(money.cushion)}
+            <LockKeyhole size={11} /> covered to &minus;{formatPercent(cushion)}
           </span>
-        )}
+        ) : null}
       </div>
 
       <div className="muted flex items-center justify-between text-xs">

@@ -5,12 +5,13 @@ import Link from 'next/link';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { ArrowUpRight, ShieldCheck, Wallet } from 'lucide-react';
 import { AUTH_EVENT, ConnectButton } from '@/components/wallet/connect-button';
-import { shortWallet } from '@/lib/format';
+import { formatUsd, shortWallet } from '@/lib/format';
 
 type Dashboard = {
   wallet: string;
   contributor: {
     earnedLamports: string;
+    earnedUsdCents?: number;
     completedCount: number;
     pendingCount: number;
     submissions: {
@@ -20,6 +21,8 @@ type Dashboard = {
       status: string;
       submittedAt: string;
       rewardLamports: string;
+      workerLamports?: string;
+      usdCents?: number;
     }[];
   };
   creator: {
@@ -30,6 +33,8 @@ type Dashboard = {
       category: string;
       status: string;
       rewardLamports: string;
+      workerLamports?: string;
+      usdCents?: number;
       submissions: number;
     }[];
   };
@@ -156,7 +161,12 @@ export default function ProfilePage() {
         <>
           <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
             {[
-              ['Earned', `${sol(data.contributor.earnedLamports)} SOL`],
+              [
+                'Earned',
+                data.contributor.earnedUsdCents && data.contributor.earnedUsdCents > 0
+                  ? formatUsd(data.contributor.earnedUsdCents / 100)
+                  : `${sol(data.contributor.earnedLamports)} SOL`,
+              ],
               ['In review', String(data.contributor.pendingCount)],
               ['Completed', String(data.contributor.completedCount)],
               ['Posted', String(data.creator.bounties.length)],
@@ -185,8 +195,10 @@ export default function ProfilePage() {
                         <span className="muted text-[10px] font-bold uppercase tracking-wide">{submission.status}</span>
                       </div>
                       <p className="muted mt-1 text-xs">
-                        {sol(submission.rewardLamports)} SOL · submitted{' '}
-                        {new Date(submission.submittedAt).toLocaleDateString()}
+                        {submission.usdCents && submission.usdCents > 0
+                          ? `${formatUsd(submission.usdCents / 100)} reward`
+                          : `${sol(submission.workerLamports ?? submission.rewardLamports)} SOL`}{' '}
+                        · submitted {new Date(submission.submittedAt).toLocaleDateString()}
                       </p>
                       <Link
                         href={`/bounties/${submission.bountyId}`}
@@ -224,6 +236,9 @@ export default function ProfilePage() {
                         <span className="muted text-[10px] font-bold uppercase tracking-wide">{bounty.status}</span>
                       </div>
                       <p className="muted mt-1 text-xs">
+                        {bounty.usdCents && bounty.usdCents > 0
+                          ? `${formatUsd(bounty.usdCents / 100)} reward · `
+                          : ''}
                         {bounty.category.replace('_', ' ')} · {bounty.submissions} submission
                         {bounty.submissions === 1 ? '' : 's'}
                       </p>

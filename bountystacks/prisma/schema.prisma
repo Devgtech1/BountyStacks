@@ -71,6 +71,10 @@ model Bounty {
   acceptanceCriteria Json
   requirementsHash   String
   rewardLamports     BigInt
+  workerLamports     BigInt           @default(0)
+  usdCents           Int              @default(0)
+  priceCents         Int              @default(0)
+  cushionBps         Int              @default(0)
   deadline           DateTime
   status             BountyStatus     @default(OPEN)
   submissionCount    Int              @default(0)
@@ -110,6 +114,11 @@ model Completion {
   bounty            Bounty   @relation(fields: [bountyId], references: [id])
   winnerWallet      String
   rewardLamports    BigInt
+  refundedLamports  BigInt   @default(0)
+  usdCents          Int      @default(0)
+  priceCents        Int      @default(0)
+  payoutPriceCents  Int      @default(0)
+  cushionBps        Int      @default(0)
   signature         String
   completedAt       DateTime
   requirementsHash  String
