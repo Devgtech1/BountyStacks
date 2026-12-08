@@ -9,6 +9,15 @@
   "instructions": [
     {
       "name": "accept_submission",
+      "docs": [
+        "Accept a submission and settle the dollar promise.",
+        "",
+        "`payout_lamports` is the worker's share, quoted from the live rate by the",
+        "app. The program refuses anything below the floor the cushion was sized",
+        "to cover, so a poster cannot accept work and then drain the escrow with a",
+        "one-lamport payout. Whatever is left in escrow after the payout goes",
+        "straight back to the poster: the cushion is a deposit, not a fee."
+      ],
       "discriminator": [
         65,
         133,
@@ -121,10 +130,25 @@
           "address": "11111111111111111111111111111111"
         }
       ],
-      "args": []
+      "args": [
+        {
+          "name": "payout_lamports",
+          "type": "u64"
+        }
+      ]
     },
     {
       "name": "create_task",
+      "docs": [
+        "Create a bounty priced in dollars.",
+        "",
+        "The poster names a dollar amount (`usd_cents`) and the SOL/USD price they",
+        "were quoted (`price_cents`, cents per SOL). The program derives the",
+        "worker's SOL amount from those two numbers, so the on-chain receipt can",
+        "never disagree with the dollar promise. The poster then escrows that",
+        "amount plus a volatility cushion (`cushion_bps`), which is what makes the",
+        "dollar promise survivable if SOL moves before the work is accepted."
+      ],
       "discriminator": [
         194,
         80,
@@ -188,6 +212,18 @@
         {
           "name": "reward_lamports",
           "type": "u64"
+        },
+        {
+          "name": "usd_cents",
+          "type": "u64"
+        },
+        {
+          "name": "price_cents",
+          "type": "u64"
+        },
+        {
+          "name": "cushion_bps",
+          "type": "u16"
         },
         {
           "name": "deadline",
@@ -443,6 +479,36 @@
       "code": 6012,
       "name": "ArithmeticOverflow",
       "msg": "Arithmetic overflow."
+    },
+    {
+      "code": 6013,
+      "name": "InvalidAmount",
+      "msg": "The dollar amount must be greater than zero."
+    },
+    {
+      "code": 6014,
+      "name": "InvalidPrice",
+      "msg": "The SOL price must be greater than zero."
+    },
+    {
+      "code": 6015,
+      "name": "CushionTooLarge",
+      "msg": "The volatility cushion is larger than the program allows."
+    },
+    {
+      "code": 6016,
+      "name": "EscrowBelowQuote",
+      "msg": "Escrow is smaller than the quoted reward plus cushion."
+    },
+    {
+      "code": 6017,
+      "name": "PayoutBelowMinimum",
+      "msg": "The payout is below the floor the cushion protects."
+    },
+    {
+      "code": 6018,
+      "name": "PayoutAboveEscrow",
+      "msg": "The payout is larger than the escrowed balance."
     }
   ],
   "types": [
@@ -465,7 +531,38 @@
           },
           {
             "name": "reward_paid",
+            "docs": [
+              "What the worker received."
+            ],
             "type": "u64"
+          },
+          {
+            "name": "refunded",
+            "docs": [
+              "The unused cushion returned to the poster."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "usd_cents",
+            "docs": [
+              "The dollar reward the poster promised, in cents."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "price_cents",
+            "docs": [
+              "The rate the reward was quoted at, in cents per SOL."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "cushion_bps",
+            "docs": [
+              "The cushion that was locked, in basis points."
+            ],
+            "type": "u16"
           },
           {
             "name": "accepted_at",
@@ -544,7 +641,38 @@
           },
           {
             "name": "reward_lamports",
+            "docs": [
+              "Total locked in escrow: the worker's share plus the cushion."
+            ],
             "type": "u64"
+          },
+          {
+            "name": "worker_lamports",
+            "docs": [
+              "The worker's share at the quoted rate."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "usd_cents",
+            "docs": [
+              "The advertised dollar reward, in cents."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "price_cents",
+            "docs": [
+              "The SOL/USD rate the reward was quoted at, in cents per SOL."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "cushion_bps",
+            "docs": [
+              "Volatility cushion locked on top, in basis points."
+            ],
+            "type": "u16"
           },
           {
             "name": "deadline",
