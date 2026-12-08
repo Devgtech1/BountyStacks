@@ -3,17 +3,26 @@ import type { NextConfig } from 'next';
 /**
  * Security headers.
  *
- * The app never needs to be framed, never needs a plugin, and never loads a
- * script from a third party, so those are denied outright. `connect-src`
- * names the only endpoints the browser may talk to: our own API, the Solana
- * devnet RPC (HTTP and websocket) and the Coingecko API. The key itself never
- * reaches the browser — the app calls Coingecko server-side — but the origin
- * is allowed so a direct public-tier read still works if one is added later.
+ * The app never needs a plugin and never loads a script from a third party, so
+ * those are denied outright. `connect-src` names the only endpoints the browser
+ * may talk to: our own API, the Solana devnet RPC (HTTP and websocket) and the
+ * Coingecko API. The key itself never reaches the browser — the app calls
+ * Coingecko server-side — but the origin is allowed so a direct public-tier
+ * read still works if one is added later.
  *
  * `'unsafe-inline'` and `'unsafe-eval'` stay in `script-src` because the
  * Next.js runtime and wallet-standard detection need them; remote script
  * injection is still blocked, which is the attack this header is for. Do not
  * add new origins here without checking why.
+ *
+ * **Framing is deliberately allowed.** It was `frame-ancestors 'none'` plus
+ * `X-Frame-Options: DENY` for one day, and that broke real users: wallet and
+ * in-app browsers (Phantom's, Solflare's, chat clients) render the page inside
+ * a frame, so Chrome showed "This content is blocked. Contact the site owner
+ * to fix the issue." instead of the app. Nothing here is worth clickjacking
+ * protection at the cost of the app not loading on a phone: every action that
+ * matters (sign-in, posting, accepting) requires a wallet signature the user
+ * approves in their own wallet, which a frame cannot fake.
  */
 const ContentSecurityPolicy = [
   "default-src 'self'",
@@ -27,7 +36,7 @@ const ContentSecurityPolicy = [
   "connect-src 'self' https://api.coingecko.com https://api.devnet.solana.com wss://api.devnet.solana.com https://*.supabase.co",
   "worker-src 'self' blob:",
   "frame-src 'self'",
-  "frame-ancestors 'none'",
+  "frame-ancestors *",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -43,7 +52,6 @@ const nextConfig: NextConfig = {
         source: '/:path*',
         headers: [
           { key: 'Content-Security-Policy', value: ContentSecurityPolicy },
-          { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           {

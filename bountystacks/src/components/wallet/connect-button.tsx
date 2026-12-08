@@ -8,11 +8,52 @@ import { shortWallet } from '@/lib/format';
 /** Fired after wallet sign-in or sign-out so data views can refresh. */
 export const AUTH_EVENT = 'bountystacks:auth';
 
+type InjectedWindow = {
+  phantom?: { solana?: { isPhantom?: boolean } };
+  solflare?: { isSolflare?: boolean };
+  solana?: { isPhantom?: boolean; isSolflare?: boolean };
+};
+
+/**
+ * A phone browser has no wallet extension, so the adapter's Phantom/Solflare
+ * buttons have nothing to bind to and tapping them does nothing at all. The
+ * documented way in is Phantom's browse deep link, which opens this exact page
+ * inside Phantom's own browser, where the wallet *is* injected.
+ */
+function phantomBrowseUrl(url: string) {
+  return `https://phantom.com/ul/browse/${encodeURIComponent(url)}?ref=${encodeURIComponent(url)}`;
+}
+
 export function ConnectButton() {
   const { publicKey, connected, disconnect, signMessage } = useWallet();
   const { setVisible } = useWalletModal();
   const [busy, setBusy] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
+  const [phoneWithoutWallet, setPhoneWithoutWallet] = useState(false);
+  const [showPhoneHelp, setShowPhoneHelp] = useState(false);
+  const [browseHref, setBrowseHref] = useState('');
+
+  useEffect(() => {
+    const injected = window as unknown as InjectedWindow;
+    const hasWallet = Boolean(
+      injected.phantom?.solana?.isPhantom ||
+        injected.solflare?.isSolflare ||
+        injected.solana?.isPhantom ||
+        injected.solana?.isSolflare
+    );
+    const isPhone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    setPhoneWithoutWallet(isPhone && !hasWallet);
+    setBrowseHref(phantomBrowseUrl(window.location.href));
+  }, []);
+
+  useEffect(() => {
+    if (!showPhoneHelp) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowPhoneHelp(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showPhoneHelp]);
 
   useEffect(() => {
     let cancelled = false;
@@ -78,11 +119,74 @@ export function ConnectButton() {
     await disconnect();
   }
 
+  function openWallets() {
+    if (phoneWithoutWallet) {
+      setShowPhoneHelp(true);
+      return;
+    }
+    setVisible(true);
+  }
+
   if (!connected) {
     return (
-      <button className="btn btn-primary" onClick={() => setVisible(true)}>
-        Connect wallet
-      </button>
+      <>
+        <button className="btn btn-primary" onClick={openWallets}>
+          Connect wallet
+        </button>
+
+        {showPhoneHelp ? (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="phone-wallet-title"
+            onClick={() => setShowPhoneHelp(false)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 60,
+              display: 'flex',
+              alignItems: 'flex-end',
+              justifyContent: 'center',
+              background: 'rgba(8,10,14,.55)',
+              padding: '0 0 12px',
+            }}
+          >
+            <div
+              className="card"
+              onClick={(event) => event.stopPropagation()}
+              style={{ width: 'min(430px, calc(100% - 20px))', padding: 20 }}
+            >
+              <h2 id="phone-wallet-title" className="text-lg font-bold">
+                Connect on your phone
+              </h2>
+              <p className="muted mt-2 text-sm leading-6">
+                Your browser has no wallet in it yet. Open this page inside Phantom and the connect
+                button will work there.
+              </p>
+
+              <a
+                className="btn btn-primary mt-4 w-full justify-center"
+                href={browseHref}
+                onClick={() => setShowPhoneHelp(false)}
+              >
+                Open this page in Phantom
+              </a>
+
+              <p className="muted mt-3 text-xs leading-5">
+                Prefer a laptop? Install the Phantom extension in Chrome and connect there. New to
+                wallets? Phantom is free and this site is a devnet demo — no real money.
+              </p>
+
+              <button
+                className="muted mt-4 w-full text-sm underline-offset-2 hover:underline"
+                onClick={() => setShowPhoneHelp(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </>
     );
   }
 
