@@ -177,9 +177,15 @@ export default async function Home() {
           </div>
           <p className="muted mt-5 text-xs">
             Looking around is free. No wallet needed.{' '}
-            <Link href="/prototype.html" className="whitespace-nowrap font-semibold underline-offset-2 hover:underline" style={{ color: 'var(--green)' }}>
+            {/* A plain anchor: /prototype.html is a static file, and Link would
+                prefetch a nonexistent RSC route for it (a 404 in the console). */}
+            <a
+              href="/prototype.html"
+              className="whitespace-nowrap font-semibold underline-offset-2 hover:underline"
+              style={{ color: 'var(--green)' }}
+            >
               Try it without a wallet →
-            </Link>
+            </a>
           </p>
         </div>
 

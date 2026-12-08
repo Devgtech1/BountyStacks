@@ -18,9 +18,12 @@ import type { NextConfig } from 'next';
 const ContentSecurityPolicy = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'",
-  "style-src 'self' 'unsafe-inline'",
+  // The wallet adapter's stylesheet @imports DM Sans; the app itself uses a
+  // system font stack. Allowing only these two origins keeps the wallet modal
+  // looking right without opening the policy to arbitrary styles.
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
-  "font-src 'self' data:",
   "connect-src 'self' https://api.coingecko.com https://api.devnet.solana.com wss://api.devnet.solana.com https://*.supabase.co",
   "worker-src 'self' blob:",
   "frame-src 'self'",
