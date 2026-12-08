@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { db } from '@/lib/db/prisma';
@@ -5,6 +6,17 @@ import { formatUsd, lamportsToSol, shortWallet } from '@/lib/format';
 import { BountyActions } from '@/components/bounty/bounty-actions';
 
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const bounty = await db.bounty
+    .findUnique({ where: { id }, select: { title: true, summary: true } })
+    .catch(() => null);
+
+  if (!bounty) return { title: 'Bounty not found — BountyStacks' };
+
+  return { title: `${bounty.title} — BountyStacks`, description: bounty.summary };
+}
 
 export default async function BountyDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
