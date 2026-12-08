@@ -1,6 +1,6 @@
 import * as anchor from '@coral-xyz/anchor';
 import { BN, Program, AnchorError } from '@coral-xyz/anchor';
-import { Bountystacks } from '../../../target/types/bountystacks';
+import type { Bountystacks } from '../../../target/types/bountystacks';
 import {
   Keypair,
   LAMPORTS_PER_SOL,
