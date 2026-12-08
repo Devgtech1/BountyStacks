@@ -165,7 +165,8 @@ The full money path is also verified against deployed devnet by
 - A hash proves integrity, not confidentiality. Keep content off-chain and enforce access control server-side.
 - Every write API verifies the corresponding on-chain transaction, signer and PDA before touching the database.
 - Payouts are re-priced server-side at acceptance and rejected if they drift more than 5% from the server's own Coingecko quote.
-- Every response carries a Content-Security-Policy that allows only self-hosted scripts and styles (plus the wallet modal's font), a `connect-src` limited to our own API, the devnet RPC and Coingecko, `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff`, a strict referrer policy and a restrictive Permissions-Policy. `X-Powered-By` is off. See `next.config.ts`.
+- Every response carries a Content-Security-Policy that allows only self-hosted scripts and styles (plus the wallet modal's font), a `connect-src` limited to our own API, the devnet RPC and Coingecko, a `frame-src` limited to our own pages, `nosniff`, a strict referrer policy and a restrictive Permissions-Policy. `X-Powered-By` is off. See `next.config.ts`.
+- Framing is **not** blocked, and that is deliberate. `frame-ancestors 'none'` plus `X-Frame-Options: DENY` made the app unrenderable in wallet and in-app browsers, which is how most phones reach the site. `frame-ancestors *` is not a substitute either: a wildcard does not match an opaque origin. Every action that matters needs a wallet signature the user approves in their own wallet, which a frame cannot forge.
 - Unexpected errors are mapped to a short user-facing message; raw infrastructure errors are logged, never returned.
 - Have the program reviewed and tested before mainnet use. This repository targets Devnet only.
 
