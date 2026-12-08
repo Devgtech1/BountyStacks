@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { useWalletModal } from '@solana/wallet-adapter-react-ui';
 import { shortWallet } from '@/lib/format';
@@ -128,64 +129,74 @@ export function ConnectButton() {
   }
 
   if (!connected) {
+    // The panel is portalled to <body> on purpose. This button lives in the
+    // site header, and the header keeps an identity transform from its entry
+    // animation (fill-mode `both`), which makes it the containing block for
+    // `position: fixed` descendants: without the portal the sheet is clipped to
+    // the 72px header strip and is impossible to read or tap.
+    const phoneHelp =
+      showPhoneHelp && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="phone-wallet-title"
+              onClick={() => setShowPhoneHelp(false)}
+              style={{
+                position: 'fixed',
+                inset: 0,
+                zIndex: 60,
+                display: 'flex',
+                alignItems: 'flex-end',
+                justifyContent: 'center',
+                background: 'rgba(8,10,14,.55)',
+                padding: '0 0 12px',
+              }}
+            >
+              <div
+                className="card"
+                onClick={(event) => event.stopPropagation()}
+                style={{ width: 'min(430px, calc(100% - 20px))', padding: 20 }}
+              >
+                <h2 id="phone-wallet-title" className="text-lg font-bold">
+                  Connect on your phone
+                </h2>
+                <p className="muted mt-2 text-sm leading-6">
+                  Your browser has no wallet in it yet. Open this page inside Phantom and the
+                  connect button will work there.
+                </p>
+
+                <a
+                  className="btn btn-primary mt-4 w-full justify-center"
+                  href={browseHref}
+                  onClick={() => setShowPhoneHelp(false)}
+                >
+                  Open this page in Phantom
+                </a>
+
+                <p className="muted mt-3 text-xs leading-5">
+                  Prefer a laptop? Install the Phantom extension in Chrome and connect there. New
+                  to wallets? Phantom is free and this site is a devnet demo — no real money.
+                </p>
+
+                <button
+                  className="muted mt-4 w-full text-sm underline-offset-2 hover:underline"
+                  onClick={() => setShowPhoneHelp(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>,
+            document.body
+          )
+        : null;
+
     return (
       <>
         <button className="btn btn-primary" onClick={openWallets}>
           Connect wallet
         </button>
-
-        {showPhoneHelp ? (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="phone-wallet-title"
-            onClick={() => setShowPhoneHelp(false)}
-            style={{
-              position: 'fixed',
-              inset: 0,
-              zIndex: 60,
-              display: 'flex',
-              alignItems: 'flex-end',
-              justifyContent: 'center',
-              background: 'rgba(8,10,14,.55)',
-              padding: '0 0 12px',
-            }}
-          >
-            <div
-              className="card"
-              onClick={(event) => event.stopPropagation()}
-              style={{ width: 'min(430px, calc(100% - 20px))', padding: 20 }}
-            >
-              <h2 id="phone-wallet-title" className="text-lg font-bold">
-                Connect on your phone
-              </h2>
-              <p className="muted mt-2 text-sm leading-6">
-                Your browser has no wallet in it yet. Open this page inside Phantom and the connect
-                button will work there.
-              </p>
-
-              <a
-                className="btn btn-primary mt-4 w-full justify-center"
-                href={browseHref}
-                onClick={() => setShowPhoneHelp(false)}
-              >
-                Open this page in Phantom
-              </a>
-
-              <p className="muted mt-3 text-xs leading-5">
-                Prefer a laptop? Install the Phantom extension in Chrome and connect there. New to
-                wallets? Phantom is free and this site is a devnet demo — no real money.
-              </p>
-
-              <button
-                className="muted mt-4 w-full text-sm underline-offset-2 hover:underline"
-                onClick={() => setShowPhoneHelp(false)}
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        ) : null}
+        {phoneHelp}
       </>
     );
   }

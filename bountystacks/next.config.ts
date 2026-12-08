@@ -15,14 +15,19 @@ import type { NextConfig } from 'next';
  * injection is still blocked, which is the attack this header is for. Do not
  * add new origins here without checking why.
  *
- * **Framing is deliberately allowed.** It was `frame-ancestors 'none'` plus
- * `X-Frame-Options: DENY` for one day, and that broke real users: wallet and
- * in-app browsers (Phantom's, Solflare's, chat clients) render the page inside
- * a frame, so Chrome showed "This content is blocked. Contact the site owner
- * to fix the issue." instead of the app. Nothing here is worth clickjacking
- * protection at the cost of the app not loading on a phone: every action that
- * matters (sign-in, posting, accepting) requires a wallet signature the user
- * approves in their own wallet, which a frame cannot fake.
+ * **Framing is deliberately allowed: there is no `frame-ancestors` directive
+ * and no `X-Frame-Options`.** Both were present for one day and broke real
+ * users: wallet and in-app browsers (Phantom's, Solflare's, chat clients)
+ * render the page inside a frame, so Chrome showed "This content is blocked.
+ * Contact the site owner to fix the issue." instead of the app. Note that
+ * `frame-ancestors *` is *not* a safe substitute — it does not match an opaque
+ * origin, so a webview with a non-http parent still gets blocked. Omitting the
+ * directive is the only form that always lets the app load.
+ *
+ * Nothing here is worth clickjacking protection at the cost of the app not
+ * loading on a phone: every action that matters (sign-in, posting, accepting)
+ * requires a wallet signature the user approves in their own wallet, which a
+ * frame cannot fake.
  */
 const ContentSecurityPolicy = [
   "default-src 'self'",
@@ -36,7 +41,6 @@ const ContentSecurityPolicy = [
   "connect-src 'self' https://api.coingecko.com https://api.devnet.solana.com wss://api.devnet.solana.com https://*.supabase.co",
   "worker-src 'self' blob:",
   "frame-src 'self'",
-  "frame-ancestors *",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
