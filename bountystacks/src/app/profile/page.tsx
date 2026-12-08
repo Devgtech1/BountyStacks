@@ -142,7 +142,7 @@ export default function ProfilePage() {
       {!connected && (
         <div className="mt-6 grid gap-4 sm:grid-cols-3">
           {[
-            ['1', 'Connect', 'Pick Phantom or Solflare. Nothing is charged.'],
+            ['1', 'Connect', 'Pick your wallet. Nothing is charged.'],
             ['2', 'Sign in', 'One free signature proves the wallet is yours.'],
             ['3', 'Get to work', 'Your submissions and payouts show up here.'],
           ].map(([number, title, body]) => (

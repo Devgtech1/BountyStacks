@@ -46,7 +46,7 @@ Because settlement is re-priced by the app (not by an on-chain oracle), the trus
 ## Stack
 
 - Next.js App Router, React, TypeScript and Tailwind CSS
-- Solana wallet adapter (Phantom and Solflare)
+- Solana wallet adapter (Phantom and Solflare registered explicitly; every Wallet Standard wallet is detected automatically)
 - Anchor 0.31 / Rust program
 - PostgreSQL + Prisma (Supabase in production)
 - Wallet-message authentication (signed nonce; no password)
@@ -73,7 +73,7 @@ docs/                    Architecture, security and demo notes
 - Node.js 20 or newer and npm
 - PostgreSQL database
 - Rust toolchain, Solana CLI and Anchor 0.31.1 (use WSL2 on Windows)
-- Phantom or Solflare wallet configured for Devnet
+- Any Solana wallet on Devnet (Phantom, Solflare, Backpack, Glow, or any Wallet Standard wallet)
 
 ## Local setup
 
