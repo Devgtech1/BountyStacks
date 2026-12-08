@@ -78,7 +78,13 @@ export default async function BountyDetail({ params }: { params: Promise<{ id: s
             <p className="muted text-xs mt-3">Creator: {shortWallet(bounty.creatorWallet)}</p>
             <p className="muted text-xs mt-2">Deadline: {bounty.deadline.toLocaleString()}</p>
             <p className="muted text-xs mt-2">{bounty.submissionCount} submissions so far</p>
-            <p className="font-semibold text-sm mt-4">One winner gets the reward.</p>
+            <p className="font-semibold text-sm mt-4">
+              {bounty.status === 'OPEN'
+                ? 'One winner gets the reward.'
+                : bounty.status === 'COMPLETED'
+                  ? 'Paid out. The public receipt shows exactly what was sent.'
+                  : 'Escrow was returned to the creator.'}
+            </p>
           </div>
 
           <BountyActions
