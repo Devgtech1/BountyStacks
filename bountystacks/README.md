@@ -6,7 +6,7 @@
 
 ### On a phone
 
-A mobile browser has no wallet extension, so connect inside a wallet's own browser. Arrive in Chrome or Safari and **Connect wallet** explains that and hands the page to Phantom. Below 760px the whole navigation is a four-tab bar — Home, Explore, Post, Profile — and each tab is its own page.
+**Connect wallet** opens the normal wallet picker: Phantom, Solflare, anything else the browser injects, and on a phone Mobile Wallet Adapter, which hands off to whichever wallet app is installed. Picking Phantom or Solflare reopens this page inside that wallet's own browser, where the wallet approves the connection. There is no app-specific shortcut and no Phantom-only path. Below 760px the whole navigation is a four-tab bar — Home, Explore, Post, Profile — and each tab is its own page.
 
 ## What Dollar Lock does
 
