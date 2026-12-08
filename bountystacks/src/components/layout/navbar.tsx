@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ShieldCheck } from 'lucide-react';
 import { ThemeToggle } from './theme-toggle';
 import { ConnectButton } from '../wallet/connect-button';
 
@@ -27,6 +28,9 @@ export function Navbar() {
         </nav>
 
         <div className="header-actions">
+          <Link href="/verify" className="mobile-shortcut" aria-label="Verify a completion">
+            <ShieldCheck size={18} />
+          </Link>
           <ThemeToggle />
           <div className="desktop-wallet">
             <ConnectButton />

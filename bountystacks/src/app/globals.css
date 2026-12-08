@@ -29,6 +29,9 @@ img,video,canvas,svg { max-width:100%; }
 .header-actions { display:flex; align-items:center; gap:10px; flex:0 0 auto; }
 .header-actions .btn { white-space:nowrap; }
 .mobile-tabbar { display:none; }
+/* Verify lives in the desktop nav and in the footer; on a phone the header
+   shortcut is the only above-the-fold way in. */
+.mobile-shortcut { display:none; }
 
 @media (max-width: 760px) {
   .shell { width:calc(100% - 32px); }
@@ -36,6 +39,7 @@ img,video,canvas,svg { max-width:100%; }
   .brand { font-size:16px; gap:8px; }
   .brand-mark { width:27px; height:27px; }
   .desktop-nav,.desktop-wallet { display:none; }
+  .mobile-shortcut { display:inline-flex; align-items:center; justify-content:center; width:42px; height:42px; border-radius:12px; border:1px solid var(--line); background:var(--surface); color:var(--muted); text-decoration:none; }
   .header-actions { margin-left:auto; gap:8px; }
   .header-actions > .btn { min-width:42px; min-height:42px; padding:10px; }
   body { padding-bottom:calc(72px + env(safe-area-inset-bottom)); }
