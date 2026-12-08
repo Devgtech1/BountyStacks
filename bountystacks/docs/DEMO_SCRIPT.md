@@ -22,3 +22,29 @@
 - Accept from the creator wallet; confirm the worker receives the dollar amount at the live rate and the cushion refund is visible.
 - Open Verify in a clean browser session and show the Dollar Lock receipt.
 - Record the browser at 1080p, hide personal wallet details, keep the video under 180 seconds, and upload it to the hackathon submission form.
+
+## Known-good data for this recording
+
+The wallets live in `.devnet/` (gitignored — back them up before wiping the
+machine). Never show a private key or a seed phrase on screen.
+
+| Role | Public address | Devnet balance at last check |
+| --- | --- | --- |
+| Creator / poster | `fDU4KBfU3LSwnGTfTMsZXRp673J7E5RVPz1nQb9WEsf` | ~1.21 SOL |
+| Contributor / worker | `FjbjXUcsnRmvuViqcQQPDkXeXjHrqMiPGGvosMkfisQf` | ~0.55 SOL |
+
+A bounty costs roughly `dollars / 59 * 1.2` SOL plus network fees, so `$25`
+locks about `0.51` SOL. Keep a spare devnet wallet funded as a second
+contributor; `solana airdrop` is rate-limited, so request it well before you
+record.
+
+Already-completed settlement to show on the **Verify** screen (no wallet
+needed):
+
+- Bounty `39TE2FCWVfopPc8cNwDH6wgpr4oKYKD2RtUGSiJgtf1E`
+- Verify link: https://bountystacks.vercel.app/verify?bountyId=39TE2FCWVfopPc8cNwDH6wgpr4oKYKD2RtUGSiJgtf1E
+- It reads: promised `$10`, paid `0.169 SOL`, cushion returned `0.034 SOL`, covered to `−20%`.
+
+If Phantom is not available in the recording browser, the whole story still
+reads on screen: Explore (dollar cards), Post (live rate, cushion, escrow),
+the completed bounty page, and the Verify receipt.

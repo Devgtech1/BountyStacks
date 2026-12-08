@@ -14,5 +14,11 @@ url = "https://api.apr.dev"
 cluster = "Localnet"
 wallet = "~/.config/solana/id.json"
 
+# The validator needs a few seconds to open its RocksDB ledger (more on a
+# mounted Windows drive). The default wait is too short and `anchor test`
+# fails with "Unable to get latest blockhash".
+[test]
+startup_wait = 20000
+
 [scripts]
 test = "npx ts-mocha -p ./programs/bountystacks/tsconfig.json -t 1000000 programs/bountystacks/tests/**/*.ts"
