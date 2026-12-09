@@ -6,7 +6,7 @@
 
 ### On a phone
 
-**Connect wallet** opens the normal wallet picker: Phantom, Solflare, anything else the browser injects, and on a phone Mobile Wallet Adapter, which hands off to whichever wallet app is installed. Picking Phantom or Solflare reopens this page inside that wallet's own browser, where the wallet approves the connection. There is no app-specific shortcut and no Phantom-only path. Below 760px the whole navigation is a four-tab bar — Home, Explore, Post, Profile — and each tab is its own page.
+**Connect wallet** lists Phantom, Solflare, and "Another wallet", because on a phone a wallet is reached by opening this page inside that wallet's own browser, where it approves the connection. Those hand-offs open in a **new tab**, so this page stays loaded; if the wallet app is not installed you land on its download page and can simply close that tab. "Another wallet" opens the full picker, which includes Mobile Wallet Adapter and anything the browser injects. On desktop the normal picker opens directly. Below 760px the whole navigation is a four-tab bar — Home, Explore, Post, Profile — and each tab is its own page.
 
 ## What Dollar Lock does
 

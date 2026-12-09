@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { useWalletModal } from '@solana/wallet-adapter-react-ui';
 import { shortWallet } from '@/lib/format';
@@ -8,25 +9,55 @@ import { shortWallet } from '@/lib/format';
 /** Fired after wallet sign-in or sign-out so data views can refresh. */
 export const AUTH_EVENT = 'bountystacks:auth';
 
+type Handoff = { name: string; href: string };
+
+function isPhoneBrowser() {
+  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+}
+
 /**
- * Connect is deliberately one button that opens the wallet modal for every
- * device. The modal is the wallet-library's own picker: it lists every wallet
- * the browser injects (through Wallet Standard, so Backpack, Glow, Trust,
- * Nightly and others appear without us shipping an adapter for each), plus
- * Phantom and Solflare which we register explicitly, plus Mobile Wallet
- * Adapter on phones. Selecting one calls `connect()`, and the wallet itself
- * shows the approval prompt.
+ * Wallet apps are reached with a "universal link": the same page URL, prefixed
+ * with the wallet's own domain. The wallet's adapter opens it with
+ * `window.location.href`, which throws this tab away. If the wallet app is not
+ * installed, that URL is the wallet vendor's download page, so the user ends up
+ * stranded on solflare.com (or phantom.com) with no way back to the bounty.
  *
- * On a phone it also works without any work from us: the Phantom and Solflare
- * adapters detect mobile and deep-link the current page into that wallet's own
- * in-app browser, where the wallet is injected. Do not intercept the click to
- * "help" here — a hardcoded hand-off narrows a working chooser to one wallet.
+ * So on a phone we build the handoff ourselves and open it with
+ * `target="_blank"`: the wallet app still launches, but this tab keeps the app
+ * loaded, and Cancel or Back always works.
  */
+function handoffLinks(pageUrl: string): Handoff[] {
+  const url = encodeURIComponent(pageUrl);
+  const ref = encodeURIComponent(pageUrl);
+
+  return [
+    { name: 'Phantom', href: `https://phantom.app/ul/browse/${url}?ref=${ref}` },
+    { name: 'Solflare', href: `https://solflare.com/ul/v1/browse/${url}?ref=${ref}` },
+  ];
+}
+
 export function ConnectButton() {
   const { publicKey, connected, disconnect, signMessage } = useWallet();
   const { setVisible } = useWalletModal();
   const [busy, setBusy] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
+  const [phone, setPhone] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [links, setLinks] = useState<Handoff[]>([]);
+
+  useEffect(() => {
+    setPhone(isPhoneBrowser());
+    setLinks(handoffLinks(window.location.href));
+  }, []);
+
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSheetOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sheetOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -92,11 +123,100 @@ export function ConnectButton() {
     await disconnect();
   }
 
+  function openWallets() {
+    if (phone) {
+      // Build fresh links: the user may have navigated since mount.
+      setLinks(handoffLinks(window.location.href));
+      setSheetOpen(true);
+      return;
+    }
+    setVisible(true);
+  }
+
   if (!connected) {
+    // Portalled to <body> because this button sits in the site header, whose
+    // entry animation leaves an identity transform behind (fill-mode `both`).
+    // That makes the header the containing block for `position: fixed`, which
+    // clips the sheet to the 72px header strip.
+    const sheet =
+      sheetOpen && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="wallet-sheet-title"
+              onClick={() => setSheetOpen(false)}
+              style={{
+                position: 'fixed',
+                inset: 0,
+                zIndex: 60,
+                display: 'flex',
+                alignItems: 'flex-end',
+                justifyContent: 'center',
+                background: 'rgba(8,10,14,.55)',
+                padding: '0 0 12px',
+              }}
+            >
+              <div
+                className="card"
+                onClick={(event) => event.stopPropagation()}
+                style={{ width: 'min(430px, calc(100% - 20px))', padding: 20 }}
+              >
+                <h2 id="wallet-sheet-title" className="text-lg font-bold">
+                  Connect a wallet
+                </h2>
+                <p className="muted mt-2 text-sm leading-6">
+                  Pick the wallet you have. It opens in that wallet&rsquo;s own browser, where you
+                  approve the connection. This page stays open either way.
+                </p>
+
+                {links.map((link) => (
+                  <a
+                    key={link.name}
+                    className="btn btn-primary mt-3 flex w-full justify-center"
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setSheetOpen(false)}
+                  >
+                    {link.name}
+                  </a>
+                ))}
+
+                <button
+                  className="btn btn-secondary mt-3 flex w-full justify-center"
+                  onClick={() => {
+                    setSheetOpen(false);
+                    setVisible(true);
+                  }}
+                >
+                  Another wallet
+                </button>
+
+                <p className="muted mt-3 text-xs leading-5">
+                  No wallet installed yet? The wallet you pick will offer its download page in the
+                  new tab. Nothing is charged here — this is a devnet demo.
+                </p>
+
+                <button
+                  className="muted mt-3 w-full text-sm underline-offset-2 hover:underline"
+                  onClick={() => setSheetOpen(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>,
+            document.body
+          )
+        : null;
+
     return (
-      <button className="btn btn-primary" onClick={() => setVisible(true)}>
-        Connect wallet
-      </button>
+      <>
+        <button className="btn btn-primary" onClick={openWallets}>
+          Connect wallet
+        </button>
+        {sheet}
+      </>
     );
   }
 
