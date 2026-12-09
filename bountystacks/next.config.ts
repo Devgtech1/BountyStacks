@@ -40,7 +40,13 @@ const ContentSecurityPolicy = [
   "img-src 'self' data: blob: https:",
   "connect-src 'self' https://api.coingecko.com https://api.devnet.solana.com wss://api.devnet.solana.com https://*.supabase.co",
   "worker-src 'self' blob:",
-  "frame-src 'self'",
+  // Solflare's adapter has no extension-free alternative: when the browser
+  // extension is not installed it renders its own connector in a full-screen
+  // iframe at connect.solflare.com. `frame-src 'self'` blocked that frame, so
+  // the overlay came up empty — Chrome painted its "this content is blocked"
+  // icon over a grey screen, which is what users saw after choosing Solflare.
+  // These two origins are the wallet's own connector; nothing else may frame.
+  "frame-src 'self' https://solflare.com https://*.solflare.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
