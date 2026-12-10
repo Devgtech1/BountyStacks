@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useWallet } from '@solana/wallet-adapter-react';
+import type { Wallet } from '@solana/wallet-adapter-react';
+import { WalletReadyState } from '@solana/wallet-adapter-base';
 import { useWalletModal } from '@solana/wallet-adapter-react-ui';
 import { shortWallet } from '@/lib/format';
 
@@ -36,8 +38,33 @@ function handoffLinks(pageUrl: string): Handoff[] {
   ];
 }
 
+/** Name wallet-adapter-react gives the Mobile Wallet Adapter it adds on Android. */
+const MOBILE_WALLET_ADAPTER = 'Mobile Wallet Adapter';
+
+/**
+ * True when a wallet can approve the connection *here*, without moving the
+ * page into a wallet's own browser.
+ *
+ * - `Installed` means the page already runs inside a wallet (its in-app
+ *   browser injects the provider) or an extension is present, so tapping the
+ *   wallet in the normal picker approves in place.
+ * - On Android, wallet-adapter-react adds the Mobile Wallet Adapter, which
+ *   opens the wallet app, asks the user to approve, and returns to this tab.
+ *   That is the "authorize this site" flow, not a browser hand-off.
+ *
+ * Only iOS Safari with no wallet context is left, and there the hand-off is
+ * the only way a wallet can be reached at all.
+ */
+function canAuthorizeInPlace(wallets: Wallet[]) {
+  return wallets.some(
+    (wallet) =>
+      wallet.adapter.name === MOBILE_WALLET_ADAPTER ||
+      wallet.readyState === WalletReadyState.Installed
+  );
+}
+
 export function ConnectButton() {
-  const { publicKey, connected, disconnect, signMessage } = useWallet();
+  const { publicKey, connected, disconnect, signMessage, wallets } = useWallet();
   const { setVisible } = useWalletModal();
   const [busy, setBusy] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
@@ -124,7 +151,7 @@ export function ConnectButton() {
   }
 
   function openWallets() {
-    if (phone) {
+    if (phone && !canAuthorizeInPlace(wallets)) {
       // Build fresh links: the user may have navigated since mount.
       setLinks(handoffLinks(window.location.href));
       setSheetOpen(true);

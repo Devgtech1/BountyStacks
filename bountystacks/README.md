@@ -6,7 +6,7 @@
 
 ### On a phone
 
-**Connect wallet** lists Phantom, Solflare, and "Another wallet", because on a phone a wallet is reached by opening this page inside that wallet's own browser, where it approves the connection. Those hand-offs open in a **new tab**, so this page stays loaded; if the wallet app is not installed you land on its download page and can simply close that tab. "Another wallet" opens the full picker, which includes Mobile Wallet Adapter and anything the browser injects. On desktop the normal picker opens directly. Below 760px the whole navigation is a four-tab bar — Home, Explore, Post, Profile — and each tab is its own page.
+**Connect wallet** behaves like authorizing an app, not like moving into it. On Android the picker leads with **Mobile Wallet Adapter**: the wallet app opens, asks the user to approve this site, and returns to the same browser tab — nothing is typed, no page is lost. The same in-place approval happens whenever a wallet is already present, which includes any wallet's in-app browser. Only iOS Safari with no wallet on the page falls back to a hand-off list (Phantom, Solflare, or "Another wallet"), because there the wallet is reached by opening this page inside it; those links open in a **new tab** so this one survives, and if the app is not installed you land on its download page and can close that tab. Below 760px the whole navigation is a four-tab bar — Home, Explore, Post, Profile — and each tab is its own page.
 
 ## What Dollar Lock does
 
