@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useWallet } from '@solana/wallet-adapter-react';
-import type { Wallet } from '@solana/wallet-adapter-react';
 import { WalletReadyState } from '@solana/wallet-adapter-base';
 import { useWalletModal } from '@solana/wallet-adapter-react-ui';
 import { shortWallet } from '@/lib/format';
@@ -41,41 +40,45 @@ function handoffLinks(pageUrl: string): Handoff[] {
 /** Name wallet-adapter-react gives the Mobile Wallet Adapter it adds on Android. */
 const MOBILE_WALLET_ADAPTER = 'Mobile Wallet Adapter';
 
-/**
- * True when a wallet can approve the connection *here*, without moving the
- * page into a wallet's own browser.
- *
- * - `Installed` means the page already runs inside a wallet (its in-app
- *   browser injects the provider) or an extension is present, so tapping the
- *   wallet in the normal picker approves in place.
- * - On Android, wallet-adapter-react adds the Mobile Wallet Adapter, which
- *   opens the wallet app, asks the user to approve, and returns to this tab.
- *   That is the "authorize this site" flow, not a browser hand-off.
- *
- * Only iOS Safari with no wallet context is left, and there the hand-off is
- * the only way a wallet can be reached at all.
- */
-function canAuthorizeInPlace(wallets: Wallet[]) {
-  return wallets.some(
-    (wallet) =>
-      wallet.adapter.name === MOBILE_WALLET_ADAPTER ||
-      wallet.readyState === WalletReadyState.Installed
-  );
-}
-
 export function ConnectButton() {
-  const { publicKey, connected, disconnect, signMessage, wallets } = useWallet();
+  const { publicKey, connected, disconnect, signMessage, wallets, wallet, connect, select } =
+    useWallet();
   const { setVisible } = useWalletModal();
   const [busy, setBusy] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
   const [phone, setPhone] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [links, setLinks] = useState<Handoff[]>([]);
+  const [pendingConnect, setPendingConnect] = useState(false);
+
+  // The Mobile Wallet Adapter exists on Android only. A wallet injected into
+  // this page (a wallet's own in-app browser, or an extension) can approve
+  // without it.
+  const mobileWallet = wallets.find((item) => item.adapter.name === MOBILE_WALLET_ADAPTER) ?? null;
+  const walletInPage = wallets.some((item) => item.readyState === WalletReadyState.Installed);
+  const mwaSelected = wallet?.adapter.name === MOBILE_WALLET_ADAPTER;
 
   useEffect(() => {
     setPhone(isPhoneBrowser());
     setLinks(handoffLinks(window.location.href));
   }, []);
+
+  // Selecting a wallet is not connecting: the provider's own attempt is
+  // "silent", and on Android that returns without a prompt when there is no
+  // cached session. Asking the wallet directly is what shows its approval.
+  useEffect(() => {
+    if (!pendingConnect) return;
+    if (mobileWallet && !mwaSelected) {
+      select(mobileWallet.adapter.name);
+      return;
+    }
+    if (!wallet || connected) return;
+    setPendingConnect(false);
+    connect().catch(() => {
+      // A declined or failed prompt leaves the user on this page; the wallet
+      // provider has already reported the reason.
+    });
+  }, [pendingConnect, mobileWallet, mwaSelected, wallet, connected, connect, select]);
 
   useEffect(() => {
     if (!sheetOpen) return;
@@ -112,11 +115,11 @@ export function ConnectButton() {
     setBusy(true);
 
     try {
-      const wallet = publicKey.toBase58();
+      const address = publicKey.toBase58();
       const challenge = await fetch('/api/auth/challenge', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ wallet }),
+        body: JSON.stringify({ wallet: address }),
       }).then((response) => response.json());
 
       if (!challenge.message) throw new Error(challenge.error || 'Could not create a sign-in challenge');
@@ -126,7 +129,7 @@ export function ConnectButton() {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          wallet,
+          wallet: address,
           message: challenge.message,
           signature: (await import('bs58')).default.encode(signature),
         }),
@@ -151,13 +154,34 @@ export function ConnectButton() {
   }
 
   function openWallets() {
-    if (phone && !canAuthorizeInPlace(wallets)) {
-      // Build fresh links: the user may have navigated since mount.
+    // A wallet injected into this page approves in place, so the normal picker
+    // is right. Only a phone without one needs the sheet.
+    if (phone && !walletInPage) {
       setLinks(handoffLinks(window.location.href));
       setSheetOpen(true);
       return;
     }
     setVisible(true);
+  }
+
+  function approveInMobileWallet() {
+    setSheetOpen(false);
+    if (mwaSelected) {
+      approve();
+      return;
+    }
+    setPendingConnect(true);
+  }
+
+  function approve() {
+    if (!wallet) {
+      openWallets();
+      return;
+    }
+    connect().catch(() => {
+      // A declined or failed prompt leaves the user on this page; the wallet
+      // provider has already reported the reason.
+    });
   }
 
   if (!connected) {
@@ -192,38 +216,67 @@ export function ConnectButton() {
                 <h2 id="wallet-sheet-title" className="text-lg font-bold">
                   Connect a wallet
                 </h2>
-                <p className="muted mt-2 text-sm leading-6">
-                  Pick the wallet you have. It opens in that wallet&rsquo;s own browser, where you
-                  approve the connection. This page stays open either way.
-                </p>
 
-                {links.map((link) => (
-                  <a
-                    key={link.name}
-                    className="btn btn-primary mt-3 flex w-full justify-center"
-                    href={link.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => setSheetOpen(false)}
-                  >
-                    {link.name}
-                  </a>
-                ))}
+                {mobileWallet ? (
+                  <>
+                    <p className="muted mt-2 text-sm leading-6">
+                      Your wallet will ask you to approve this site, then bring you straight back
+                      here. Nothing is typed and nothing is charged — this is a devnet demo.
+                    </p>
 
-                <button
-                  className="btn btn-secondary mt-3 flex w-full justify-center"
-                  onClick={() => {
-                    setSheetOpen(false);
-                    setVisible(true);
-                  }}
-                >
-                  Another wallet
-                </button>
+                    <button
+                      className="btn btn-primary mt-3 flex w-full justify-center"
+                      onClick={approveInMobileWallet}
+                    >
+                      Open my wallet
+                    </button>
 
-                <p className="muted mt-3 text-xs leading-5">
-                  No wallet installed yet? The wallet you pick will offer its download page in the
-                  new tab. Nothing is charged here — this is a devnet demo.
-                </p>
+                    <button
+                      className="btn btn-secondary mt-3 flex w-full justify-center"
+                      onClick={() => {
+                        setSheetOpen(false);
+                        setVisible(true);
+                      }}
+                    >
+                      Choose another wallet
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <p className="muted mt-2 text-sm leading-6">
+                      Pick the wallet you have. It opens in that wallet&rsquo;s own browser, where
+                      you approve the connection. This page stays open either way.
+                    </p>
+
+                    {links.map((link) => (
+                      <a
+                        key={link.name}
+                        className="btn btn-primary mt-3 flex w-full justify-center"
+                        href={link.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => setSheetOpen(false)}
+                      >
+                        {link.name}
+                      </a>
+                    ))}
+
+                    <button
+                      className="btn btn-secondary mt-3 flex w-full justify-center"
+                      onClick={() => {
+                        setSheetOpen(false);
+                        setVisible(true);
+                      }}
+                    >
+                      Another wallet
+                    </button>
+
+                    <p className="muted mt-3 text-xs leading-5">
+                      No wallet installed yet? The wallet you pick will offer its download page in
+                      the new tab. Nothing is charged here — this is a devnet demo.
+                    </p>
+                  </>
+                )}
 
                 <button
                   className="muted mt-3 w-full text-sm underline-offset-2 hover:underline"
@@ -239,8 +292,16 @@ export function ConnectButton() {
 
     return (
       <>
-        <button className="btn btn-primary" onClick={openWallets}>
-          Connect wallet
+        <button
+          className="btn btn-primary"
+          disabled={pendingConnect}
+          onClick={wallet && !connected ? approve : openWallets}
+        >
+          {pendingConnect
+            ? 'Waiting for wallet…'
+            : wallet
+              ? 'Approve in wallet'
+              : 'Connect wallet'}
         </button>
         {sheet}
       </>
