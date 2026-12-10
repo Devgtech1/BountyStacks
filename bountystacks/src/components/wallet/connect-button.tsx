@@ -58,6 +58,11 @@ export function ConnectButton() {
   const walletInPage = wallets.some((item) => item.readyState === WalletReadyState.Installed);
   const mwaSelected = wallet?.adapter.name === MOBILE_WALLET_ADAPTER;
 
+  // A phone with no wallet in the page can only be authorized through the
+  // Mobile Wallet Adapter. Any other selected wallet there would deep-link
+  // into its own browser, so send that case back through the sheet instead.
+  const canApproveHere = Boolean(wallet) && (!phone || mwaSelected || walletInPage);
+
   useEffect(() => {
     setPhone(isPhoneBrowser());
     setLinks(handoffLinks(window.location.href));
@@ -295,11 +300,11 @@ export function ConnectButton() {
         <button
           className="btn btn-primary"
           disabled={pendingConnect}
-          onClick={wallet && !connected ? approve : openWallets}
+          onClick={canApproveHere ? approve : openWallets}
         >
           {pendingConnect
             ? 'Waiting for wallet…'
-            : wallet
+            : canApproveHere
               ? 'Approve in wallet'
               : 'Connect wallet'}
         </button>
