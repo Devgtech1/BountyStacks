@@ -50,6 +50,7 @@ export function ConnectButton() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [links, setLinks] = useState<Handoff[]>([]);
   const [pendingConnect, setPendingConnect] = useState(false);
+  const [mounted, setMounted] = useState(false);
 
   // The Mobile Wallet Adapter exists on Android only. A wallet injected into
   // this page (a wallet's own in-app browser, or an extension) can approve
@@ -62,8 +63,13 @@ export function ConnectButton() {
   // Mobile Wallet Adapter. Any other selected wallet there would deep-link
   // into its own browser, so send that case back through the sheet instead.
   const canApproveHere = Boolean(wallet) && (!phone || mwaSelected || walletInPage);
+  // The remembered wallet name is read from localStorage during the first
+  // render, but the server never saw it. Waiting for the mount keeps the
+  // server and client markup identical.
+  const showApprove = mounted && canApproveHere;
 
   useEffect(() => {
+    setMounted(true);
     setPhone(isPhoneBrowser());
     setLinks(handoffLinks(window.location.href));
   }, []);
@@ -300,11 +306,11 @@ export function ConnectButton() {
         <button
           className="btn btn-primary"
           disabled={pendingConnect}
-          onClick={canApproveHere ? approve : openWallets}
+          onClick={showApprove ? approve : openWallets}
         >
           {pendingConnect
             ? 'Waiting for wallet…'
-            : canApproveHere
+            : showApprove
               ? 'Approve in wallet'
               : 'Connect wallet'}
         </button>
