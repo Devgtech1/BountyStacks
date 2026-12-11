@@ -141,6 +141,7 @@ export function ConnectButton() {
     if (!connected) return;
     setPendingConnect(false);
     setError(null);
+    setSheetOpen(false);
     askedWallet.current = null;
   }, [connected]);
 
