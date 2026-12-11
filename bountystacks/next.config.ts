@@ -38,7 +38,14 @@ const ContentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
-  "connect-src 'self' https://api.coingecko.com https://api.devnet.solana.com wss://api.devnet.solana.com https://*.supabase.co",
+  // The Mobile Wallet Adapter (Android, no wallet injected into the page) does
+  // not leave the device: it starts a local association and the page talks to
+  // the wallet app over `ws://localhost:<random port>/solana-wallet`. Without
+  // the loopback entries this WebSocket is refused by CSP, the wallet opens and
+  // closes without ever finishing, and the app looks like it ignores the tap.
+  // The port is random per attempt, so the wildcard is required. Nothing but
+  // this device is reachable through these entries.
+  "connect-src 'self' https://api.coingecko.com https://api.devnet.solana.com wss://api.devnet.solana.com https://*.supabase.co http://localhost:* ws://localhost:* http://127.0.0.1:* ws://127.0.0.1:*",
   "worker-src 'self' blob:",
   // Solflare's adapter has no extension-free alternative: when the browser
   // extension is not installed it renders its own connector in a full-screen
