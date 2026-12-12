@@ -55,7 +55,7 @@ const questions: [string, string][] = [
   ],
 ];
 
-const EXAMPLE_USD = 250;
+const EXAMPLE_USD = 500;
 const EXAMPLE_DROP = 0.073;
 
 /** The worked example on the price panel, recomputed from the live price. */
