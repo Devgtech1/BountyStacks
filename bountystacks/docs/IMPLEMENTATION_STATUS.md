@@ -23,6 +23,9 @@ implementation or an independent review.
   `select_winner` and `refund` send real devnet transactions.
 - Server-side verification of the on-chain bounty/submission/completion accounts
   before the database is updated.
+- The marketplace checks that each escrow account is still owned by the deployed
+  program, so rows left behind by an earlier deployment never appear as live
+  bounties.
 - Wallet sign-in (nonce challenge + signature) and session cookie handling.
 - Administrator wallet allowlist, admin overview API and `/admin` panel.
 - Expiry refunds are rejected on-chain once any submission exists.
