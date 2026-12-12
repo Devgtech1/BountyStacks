@@ -60,13 +60,12 @@ const EXAMPLE_DROP = 0.073;
 
 /** The worked example on the price panel, recomputed from the live price. */
 function exampleMath(price: SolPrice) {
-  const lockedUsd = EXAMPLE_USD * (1 + price.cushion);
+  const lockedUsd = EXAMPLE_USD;
   const lockedSol = lockedUsd / price.usd;
   const payoutPrice = price.usd * (1 - EXAMPLE_DROP);
-  const escrowAtPayout = lockedSol * payoutPrice;
-  const returned = Math.max(0, escrowAtPayout - EXAMPLE_USD);
+  const payoutUsd = lockedSol * payoutPrice;
 
-  return { lockedUsd, lockedSol, payoutPrice, returned };
+  return { lockedUsd, lockedSol, payoutPrice, payoutUsd };
 }
 
 function PricePanel({ price }: { price: SolPrice }) {
@@ -77,21 +76,21 @@ function PricePanel({ price }: { price: SolPrice }) {
       {[
         ['Agreed price', formatUsd(EXAMPLE_USD, 2)],
         ['Locked when posted', `${formatSol(math.lockedSol)} SOL (${formatUsd(math.lockedUsd, 2)})`],
-        ['Price at posting', formatUsd(price.usd, 2)],
-        ['Price at payout', `${formatUsd(math.payoutPrice, 2)} (−${Math.round(EXAMPLE_DROP * 1000) / 10}%)`],
-        ['Paid to the worker', formatUsd(EXAMPLE_USD, 2)],
-        ['Back to the poster', formatUsd(math.returned, 2)],
+        ['Quoted at posting', formatUsd(price.usd, 2)],
+        ['Buffer inside the escrow', formatPercent(price.cushion)],
+        ['Winner receives', `${formatSol(math.lockedSol)} SOL · the whole escrow`],
+        [`If SOL drops ${(EXAMPLE_DROP * 100).toFixed(1)}%`, `${formatUsd(math.payoutUsd, 2)} of value`],
       ].map(([label, value], index, rows) => (
         <div
           key={label}
           className="flex items-baseline justify-between gap-3 px-4 py-3 text-[13px]"
           style={{
             borderBottom: index === rows.length - 1 ? undefined : '1px dashed var(--line)',
-            background: index === rows.length - 1 ? 'var(--surface)' : undefined,
+            background: index === 4 ? 'var(--surface)' : undefined,
           }}
         >
           <span className="muted">{label}</span>
-          <b className="tabular-nums" style={{ color: label === 'Paid to the worker' ? 'var(--green)' : undefined }}>
+          <b className="tabular-nums" style={{ color: label === 'Winner receives' ? 'var(--green)' : undefined }}>
             {value}
           </b>
         </div>
@@ -300,12 +299,14 @@ export default async function Home() {
               not a number of coins.
             </h2>
             <p className="muted mt-3 max-w-md text-sm leading-7">
-              Most crypto jobs pay you in a coin. If it drops while you work, you lose money. Here the dollar amount is
-              fixed, and the coin in escrow is sized using live price data so a normal dip does not touch it.
+              Most crypto jobs pay you in a coin. If it drops while you work, you lose money. Here the reward is a
+              dollar amount, quoted live and locked with a volatility buffer built into the escrow. One winner receives
+              the whole escrow.
             </p>
             <p className="muted mt-3 max-w-md text-[11.5px] leading-5">
-              Protection covers a fall of up to {formatPercent(price.cushion)}. Beyond that the pot is what it is, and we
-              show you the number before you post. Rates are indicative and can move; nothing here is financial advice.
+              The buffer is {formatPercent(price.cushion)} of the escrow, so a small dip still leaves the payout close to
+              the agreed dollars. If SOL falls further, the escrow is worth less in dollars, though the on-chain amount
+              never changes. Rates are indicative and can move; nothing here is financial advice.
             </p>
             <p className="muted mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
               <span className="inline-block h-2 w-2 rounded-sm" style={{ background: 'var(--green)' }} />

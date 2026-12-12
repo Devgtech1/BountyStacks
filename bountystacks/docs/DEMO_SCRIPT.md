@@ -33,17 +33,16 @@ machine). Never show a private key or a seed phrase on screen.
 | Creator / poster | `fDU4KBfU3LSwnGTfTMsZXRp673J7E5RVPz1nQb9WEsf` | ~1.21 SOL |
 | Contributor / worker | `FjbjXUcsnRmvuViqcQQPDkXeXjHrqMiPGGvosMkfisQf` | ~0.55 SOL |
 
-A bounty costs roughly `dollars / 59` SOL plus network fees, so `$25`
-locks about `0.43` SOL. Keep a spare devnet wallet funded as a second
-contributor; `solana airdrop` is rate-limited, so request it well before you
-record.
+A bounty costs roughly `dollars / 58` SOL plus network fees, so `$15` locks
+about `0.26` SOL. Keep a spare devnet wallet funded as a second contributor;
+`solana airdrop` is rate-limited, so request it well before you record.
 
 Already-completed settlement to show on the **Verify** screen (no wallet
 needed):
 
-- Bounty `__E2E_BOUNTY_ID__`
-- Verify link: https://bountystacks.vercel.app/verify?bountyId=__E2E_BOUNTY_ID__
-- It reads the dollar reward, the full escrow paid, the quoted rate and the payout transaction.
+- Bounty `Fspaq8t4Zgc9eaQZ1wg32auY2PZnhzJJDvtXH6i31zNK`
+- Verify link: https://bountystacks.vercel.app/verify?bountyId=Fspaq8t4Zgc9eaQZ1wg32auY2PZnhzJJDvtXH6i31zNK
+- It reads the $10 reward, the full escrow paid to one winner, the quoted rate and the payout transaction.
 
 If Phantom is not available in the recording browser, the whole story still
 reads on screen: Explore (dollar cards), Post (live rate, buffer, escrow),

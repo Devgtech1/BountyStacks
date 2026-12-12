@@ -124,7 +124,7 @@ async function main() {
   const contributorWallet = contributor.publicKey.toBase58();
 
   console.log('Server  :', BASE);
-  console.log('Program :', process.env.NEXT_PUBLIC_SOLANA_PROGRAM_ID);
+  console.log('Program :', (await import('../src/lib/solana/program')).DEFAULT_PROGRAM_ID);
   console.log('Creator :', creatorWallet, (await connection.getBalance(creator.publicKey)) / LAMPORTS_PER_SOL, 'SOL');
   console.log('Contrib :', contributorWallet, (await connection.getBalance(contributor.publicKey)) / LAMPORTS_PER_SOL, 'SOL');
 

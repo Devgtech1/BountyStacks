@@ -55,7 +55,7 @@ const DEMOS: Demo[] = [
       'Keyboard and screen-reader friendly',
     ],
     category: 'CODING',
-    usd: 25,
+    usd: 15,
     days: 30,
   },
   {
@@ -85,7 +85,7 @@ const DEMOS: Demo[] = [
       'Includes a short contribution section',
     ],
     category: 'DOCS',
-    usd: 15,
+    usd: 10,
     days: 14,
   },
   {

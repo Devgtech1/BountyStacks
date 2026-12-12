@@ -47,7 +47,7 @@ The exact required attribution, **“Powered by Coingecko”**, is rendered wher
 
 **Built for this hackathon (from 1 December).** Dollar Lock (program, quote math, buffer model), the dollar-first UI, the fund-on-chain and one-winner payout flow, the public receipt, Coingecko integration and compliance, wallet sign-in, private submissions, and the mobile tab navigation with Explore, Post and Profile as real pages.
 
-**Try it in two minutes.** Open the app, browse the three funded demo bounties, open one and read the Dollar Lock line, then open **Verify** and paste the completed bounty ID `__E2E_BOUNTY_ID__` to see a real devnet settlement: dollars quoted from Coingecko, the full escrow paid to one winner.
+**Try it in two minutes.** Open the app, browse the three funded demo bounties ($15, $10 and $8), open one and read the Dollar Lock line, then open **Verify** and paste the completed bounty ID `Fspaq8t4Zgc9eaQZ1wg32auY2PZnhzJJDvtXH6i31zNK` to see a real devnet settlement: dollars quoted from Coingecko, the full escrow paid to one winner.
 
 **Honest limits.** Devnet only, test SOL, no real value, not audited. The dollar quote is verified when the bounty is posted; after that the escrow is a fixed amount of SOL, so a sharp fall can leave the winner below the dollar target even with the buffer. The next step is an on-chain price feed with a settlement instruction. Disputes are recorded but cannot move escrow yet. Details in `docs/IMPLEMENTATION_STATUS.md`.
 
