@@ -131,8 +131,7 @@ async function login(keypair: Keypair): Promise<string> {
 }
 
 async function main() {
-  const { createTaskInstruction, taskPda } = await import('../src/lib/solana/instructions');
-  const { requirementsMessage, sha256Bytes } = await import('../src/lib/solana/hash');
+  const { createBountyInstruction, bountyPda } = await import('../src/lib/solana/instructions');
   const { quoteBounty } = await import('../src/lib/pricing/quote');
 
   const index = Number(process.argv[2] ?? 0);
@@ -156,7 +155,7 @@ async function main() {
   const { title, summary, description, criteria, category } = demo;
   const deadline = BigInt(Math.floor(Date.now() / 1000) + demo.days * 24 * 60 * 60);
   // A numeric id is enough; Date.now() collides when seeds run back to back.
-  const taskId = BigInt(`${Date.now()}${index}`);
+  const bountyId = BigInt(`${Date.now()}${index}`);
 
   const price = (await fetch(`${BASE}/api/price`).then((response) => response.json())) as {
     usd?: number;
@@ -171,16 +170,12 @@ async function main() {
   const quote = quoteBounty(demo.usd, price.usd, price.cushion);
   if (!quote) throw new Error('could not quote the bounty');
 
-  const task = taskPda(creator.publicKey, taskId);
+  const bounty = bountyPda(creator.publicKey, bountyId);
   const tx = new Transaction().add(
-    createTaskInstruction({
+    createBountyInstruction({
       creator: creator.publicKey,
-      taskId,
-      requirementsHash: await sha256Bytes(requirementsMessage(description, criteria)),
+      bountyId,
       rewardLamports: quote.escrowLamports,
-      usdCents: quote.usdCents,
-      priceCents: quote.priceCents,
-      cushionBps: quote.cushionBps,
       deadline,
     })
   );
@@ -190,7 +185,8 @@ async function main() {
     method: 'POST',
     headers: { 'content-type': 'application/json', cookie },
     body: JSON.stringify({
-      id: task.toBase58(),
+      id: bounty.toBase58(),
+      bountyId: bountyId.toString(),
       title,
       summary,
       description,
@@ -208,9 +204,9 @@ async function main() {
   if (!response.ok) throw new Error(`create failed: ${response.status} ${await response.text()}`);
 
   console.log(
-    `Seeded $${demo.usd} bounty at $${(price.usd / 1).toFixed(2)}/SOL (cushion ${(quote.cushionBps / 100).toFixed(0)}%):`
+    `Seeded $${demo.usd} bounty at $${(price.usd / 1).toFixed(2)}/SOL (buffer ${(quote.cushionBps / 100).toFixed(0)}%):`
   );
-  console.log(`  ${BASE}/bounties/${task.toBase58()}`);
+  console.log(`  ${BASE}/bounties/${bounty.toBase58()}`);
 }
 
 main().catch((error) => {

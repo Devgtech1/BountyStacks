@@ -93,32 +93,26 @@ function VerifyForm() {
               </p>
               <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div>
-                  <p className="muted text-[11px]">Promised</p>
+                  <p className="muted text-[11px]">Reward</p>
                   <p className="text-lg font-black">${(record.usdCents / 100).toLocaleString()}</p>
                 </div>
                 <div>
-                  <p className="muted text-[11px]">Paid</p>
+                  <p className="muted text-[11px]">Paid in full</p>
                   <p className="text-lg font-black">{(Number(record.rewardLamports) / 1e9).toFixed(3)} SOL</p>
                 </div>
                 <div>
-                  <p className="muted text-[11px]">Cushion back</p>
-                  <p className="text-lg font-black">{(Number(record.refundedLamports) / 1e9).toFixed(3)} SOL</p>
+                  <p className="muted text-[11px]">Quoted at</p>
+                  <p className="text-lg font-black">${(record.priceCents / 100).toFixed(2)}</p>
                 </div>
                 <div>
-                  <p className="muted text-[11px]">Covered to</p>
-                  <p className="text-lg font-black">&minus;{Math.round(record.cushionBps / 100)}%</p>
+                  <p className="muted text-[11px]">Buffer inside</p>
+                  <p className="text-lg font-black">{Math.round(record.cushionBps / 100)}%</p>
                 </div>
               </div>
               <p className="muted mt-3 text-[11px]">
-                Quoted at ${(record.priceCents / 100).toFixed(2)}/SOL. Paid{' '}
-                {(Number(record.rewardLamports) / 1e9).toFixed(3)} SOL for $
-                {(record.usdCents / 100).toLocaleString()}, an effective $
-                {(
-                  record.usdCents /
-                  (Number(record.rewardLamports) / 1e9) /
-                  100
-                ).toFixed(2)}
-                /SOL. All four amounts are derived from the on-chain receipt.
+                One winner received the whole escrow: {(Number(record.rewardLamports) / 1e9).toFixed(3)} SOL for $
+                {(record.usdCents / 100).toLocaleString()}, quoted at ${(record.priceCents / 100).toFixed(2)}/SOL.
+                Every amount comes from the on-chain receipt.
               </p>
             </div>
           )}

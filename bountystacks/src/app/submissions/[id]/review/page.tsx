@@ -6,9 +6,8 @@ import { useParams, useRouter } from 'next/navigation';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { PublicKey } from '@solana/web3.js';
 import { RefreshCw } from 'lucide-react';
-import { acceptSubmissionInstruction } from '@/lib/solana/instructions';
+import { selectWinnerInstruction } from '@/lib/solana/instructions';
 import { sendInstructions } from '@/lib/solana/send';
-import { payoutAtPrice, quoteFromStored } from '@/lib/pricing/quote';
 import { formatSol, formatUsd } from '@/lib/format';
 import { CoingeckoAttribution } from '@/components/coingecko/attribution';
 
@@ -59,6 +58,7 @@ export default function ReviewSubmission() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [payoutSignature, setPayoutSignature] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -114,40 +114,10 @@ export default function ReviewSubmission() {
 
     const escrow = BigInt(submission.rewardLamports);
 
-    if (submission.usdCents <= 0) {
-      return {
-        payout: escrow,
-        refund: 0n,
-        usd: null as number | null,
-        locked: true,
-      };
-    }
-
-    const quote = quoteFromStored({
-      usdCents: submission.usdCents,
-      priceCents: submission.priceCents,
-      cushionBps: submission.cushionBps,
-    });
-
-    if (!quote) return { payout: escrow, refund: 0n, usd: null as number | null, locked: true };
-
-    if (!price) {
-      return {
-        payout: quote.workerLamports,
-        refund: escrow > quote.workerLamports ? escrow - quote.workerLamports : 0n,
-        usd: submission.usdCents / 100,
-        locked: true,
-      };
-    }
-
-    const payout = payoutAtPrice(quote, Math.round(price.usd * 100));
-    const capped = payout > escrow ? escrow : payout;
-
     return {
-      payout: capped,
-      refund: escrow - capped,
-      usd: submission.usdCents / 100,
-      locked: false,
+      payout: escrow,
+      usd: submission.usdCents > 0 ? submission.usdCents / 100 : null,
+      liveUsd: price && price.usd > 0 ? (Number(escrow) / 1e9) * price.usd : null,
     };
   }, [submission, price]);
 
@@ -164,21 +134,16 @@ export default function ReviewSubmission() {
       setError('Confirm every acceptance criterion before accepting.');
       return;
     }
-    if (submission.usdCents > 0 && !price) {
-      setError('Wait for the live rate before settling.');
-      return;
-    }
 
     setBusy(true);
 
     try {
       const task = new PublicKey(submission.bountyId);
       const signature = await sendInstructions(connection, wallet, [
-        acceptSubmissionInstruction({
+        selectWinnerInstruction({
           creator: wallet.publicKey,
-          task,
+          bounty: task,
           winner: new PublicKey(submission.contributorWallet),
-          payoutLamports: settlement.payout,
         }),
       ]);
 
@@ -195,7 +160,8 @@ export default function ReviewSubmission() {
 
       if (!response.ok) throw new Error(data.error || 'Could not record the acceptance.');
 
-      setMessage(`Reward released on Solana: ${signature.slice(0, 12)}…`);
+      setMessage('Winner paid in full from the escrow.');
+      setPayoutSignature(signature);
       router.refresh();
     } catch (acceptError) {
       setError(describeError(acceptError));
@@ -283,20 +249,24 @@ export default function ReviewSubmission() {
 
                     <div className="mt-3 space-y-2">
                       <div className="flex justify-between gap-3">
-                        <span className="muted">Worker receives</span>
+                        <span className="muted">Dollar reward</span>
                         <strong>{settlement.usd !== null ? formatUsd(settlement.usd, 2) : '—'}</strong>
                       </div>
                       <div className="flex justify-between gap-3">
-                        <span className="muted">Paid in SOL</span>
+                        <span className="muted">Winner receives (full escrow)</span>
                         <strong>{formatSol(Number(settlement.payout) / 1e9, 3)} SOL</strong>
                       </div>
                       <div className="flex justify-between gap-3">
-                        <span className="muted">Cushion back to you</span>
-                        <strong>{formatSol(Number(settlement.refund) / 1e9, 3)} SOL</strong>
+                        <span className="muted">Worth right now</span>
+                        <strong>{settlement.liveUsd !== null ? formatUsd(settlement.liveUsd, 2) : '—'}</strong>
                       </div>
                     </div>
 
                     <p className="muted mt-3 text-[11px] leading-5">
+                      One winner, paid in full. Nothing is split and nothing stays locked.
+                    </p>
+
+                    <p className="muted mt-2 text-[11px] leading-5">
                       {price ? (
                         <>
                           1 SOL = {formatUsd(price.usd, 2)}
@@ -320,15 +290,13 @@ export default function ReviewSubmission() {
                   <button
                     className="btn btn-primary w-full mt-5"
                     onClick={accept}
-                    disabled={busy || !allChecked || (submission.usdCents > 0 && !price)}
+                    disabled={busy || !allChecked}
                   >
                     {busy
                       ? 'Releasing reward…'
-                      : submission.usdCents > 0 && !price
-                        ? 'Loading the live rate…'
-                        : settlement
-                          ? `Accept and pay ${formatSol(Number(settlement.payout) / 1e9, 3)} SOL`
-                          : 'Accept and pay contributor'}
+                      : settlement
+                        ? `Accept and pay ${formatSol(Number(settlement.payout) / 1e9, 3)} SOL`
+                        : 'Accept and pay contributor'}
                   </button>
                 )}
 
@@ -344,6 +312,18 @@ export default function ReviewSubmission() {
                   <p role="status" className="text-sm rounded-xl p-4 mt-4" style={{ background: 'var(--green-soft)', color: 'var(--green)' }}>
                     {message}
                   </p>
+                )}
+
+                {payoutSignature && (
+                  <a
+                    href={`https://explorer.solana.com/tx/${payoutSignature}?cluster=devnet`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-2 inline-block text-xs font-semibold"
+                    style={{ color: 'var(--green)' }}
+                  >
+                    View the payout transaction on Solana Explorer →
+                  </a>
                 )}
               </div>
 

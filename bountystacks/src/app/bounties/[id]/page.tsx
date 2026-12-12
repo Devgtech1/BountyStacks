@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { db } from '@/lib/db/prisma';
 import { formatUsd, lamportsToSol, shortWallet } from '@/lib/format';
 import { BountyActions } from '@/components/bounty/bounty-actions';
+import { liveEscrowIds } from '@/lib/solana/escrow';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,9 +21,20 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function BountyDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const bounty = await db.bounty.findUnique({ where: { id } }).catch(() => null);
+  const bounty = await db.bounty
+    .findUnique({
+      where: { id },
+      include: { completion: { select: { signature: true, winnerWallet: true } } },
+    })
+    .catch(() => null);
 
   if (!bounty) notFound();
+
+  // A bounty from an earlier program deployment can still sit in the database
+  // while its escrow is no longer payable. Treat it as gone instead of showing
+  // a page whose payout button could never succeed.
+  const live = await liveEscrowIds([bounty.id]);
+  if (live && !live.has(bounty.id)) notFound();
 
   const criteria = Array.isArray(bounty.acceptanceCriteria)
     ? (bounty.acceptanceCriteria as string[])
@@ -54,9 +66,9 @@ export default async function BountyDetail({ params }: { params: Promise<{ id: s
           <div className="card p-6">
             <h2 className="font-bold">Rules</h2>
             <p className="muted text-sm leading-7 mt-3">
-              One accepted submission per task. Only the creator can accept. If the deadline passes with no
-              submissions, the creator may reclaim the reward. If contributors have submitted work, escrow remains
-              locked pending the dispute process.
+              One winner, paid in full. Only the creator can pick the winner. If the deadline passes with no
+              submissions, the creator may reclaim the escrow. Once work has been submitted, the escrow stays locked
+              until it is paid or a dispute is resolved.
             </p>
           </div>
         </section>
@@ -70,18 +82,18 @@ export default async function BountyDetail({ params }: { params: Promise<{ id: s
                   ${(bounty.usdCents / 100).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
                 </div>
                 <p className="muted text-xs mt-2">
-                  Paid as ≈ {lamportsToSol(bounty.workerLamports > 0n ? bounty.workerLamports : bounty.rewardLamports).toFixed(3)} SOL
-                  at {formatUsd(bounty.priceCents / 100, 2)}/SOL when posted.
+                  Locked as {lamportsToSol(bounty.rewardLamports).toFixed(3)} SOL at{' '}
+                  {formatUsd(bounty.priceCents / 100, 2)}/SOL when posted.
                 </p>
                 <p
                   className="mt-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-bold"
                   style={{ background: 'var(--green-soft)', color: 'var(--green)' }}
                 >
-                  Dollar Lock · covered to &minus;{Math.round(bounty.cushionBps / 100)}%
+                  Funded on-chain
                 </p>
                 <p className="muted text-xs mt-3">
-                  {lamportsToSol(bounty.rewardLamports).toFixed(3)} SOL is locked: the worker&apos;s share plus the
-                  cushion. Unused cushion returns to the creator.
+                  The escrow includes a {Math.round(bounty.cushionBps / 100)}% volatility buffer. The winner receives
+                  the full {lamportsToSol(bounty.rewardLamports).toFixed(3)} SOL.
                 </p>
               </>
             ) : (
@@ -90,9 +102,18 @@ export default async function BountyDetail({ params }: { params: Promise<{ id: s
             <p className="muted text-xs mt-3">Creator: {shortWallet(bounty.creatorWallet)}</p>
             <p className="muted text-xs mt-2">Deadline: {bounty.deadline.toLocaleString()}</p>
             <p className="muted text-xs mt-2">{bounty.submissionCount} submissions so far</p>
+            <a
+              href={`https://explorer.solana.com/address/${bounty.id}?cluster=devnet`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-block text-xs font-semibold break-all"
+              style={{ color: 'var(--green)' }}
+            >
+              Escrow account on Solana Explorer →
+            </a>
             <p className="font-semibold text-sm mt-4">
               {bounty.status === 'OPEN'
-                ? 'One winner gets the reward.'
+                ? 'One winner gets the full reward.'
                 : bounty.status === 'COMPLETED'
                   ? 'Paid out. The public receipt shows exactly what was sent.'
                   : 'Escrow was returned to the creator.'}
@@ -112,7 +133,24 @@ export default async function BountyDetail({ params }: { params: Promise<{ id: s
 
           <div className="card p-6">
             <h2 className="font-bold">Completion record</h2>
-            <p className="muted text-sm mt-2">Created when the creator accepts a submission.</p>
+            {bounty.completion ? (
+              <>
+                <p className="muted text-sm mt-2">
+                  Paid in full to {shortWallet(bounty.completion.winnerWallet)}.
+                </p>
+                <a
+                  href={`https://explorer.solana.com/tx/${bounty.completion.signature}?cluster=devnet`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-2 inline-block text-xs font-semibold break-all"
+                  style={{ color: 'var(--green)' }}
+                >
+                  View the payout transaction →
+                </a>
+              </>
+            ) : (
+              <p className="muted text-sm mt-2">Created when the creator picks a winner.</p>
+            )}
             <Link href={`/verify?bountyId=${bounty.id}`} className="btn btn-secondary w-full mt-4">
               Verify on Solana
             </Link>

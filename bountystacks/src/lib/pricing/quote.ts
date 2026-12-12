@@ -1,28 +1,32 @@
 /**
- * Dollar Lock quote math, shared by the create form, the review screen and the
- * server so all three agree on the exact lamport amounts.
+ * Dollar quote math, shared by the create form and the server so both agree on
+ * the exact lamport amount.
  *
- * Everything is integer arithmetic on the same numbers the program sees:
- * a dollar amount in cents and a SOL price in cents. No floating point ever
- * decides how much money moves.
+ * Everything is integer arithmetic: a dollar amount in cents and a SOL price in
+ * cents. No floating point ever decides how much money moves.
+ *
+ * The dollar amount the poster types is the value of the escrow, not an extra
+ * amount on top of it. A slice of that escrow is the volatility buffer: if SOL
+ * falls before the winner is paid, the buffer is what keeps the payout close to
+ * the protected floor. The winner always receives the entire escrow.
  */
 
 export const LAMPORTS_PER_SOL = 1_000_000_000n;
 
 export type DollarQuote = {
-  /** Advertised reward, in cents. */
+  /** The dollar value locked in escrow, in cents. */
   usdCents: number;
   /** SOL/USD at quote time, in cents per SOL. */
   priceCents: number;
-  /** Volatility cushion, in basis points. */
+  /** Volatility buffer, in basis points of the escrow. */
   cushionBps: number;
-  /** The worker's share at the quoted rate. */
-  workerLamports: bigint;
-  /** Total escrow: worker share plus cushion. */
+  /** The whole escrow, paid to the winner. */
   escrowLamports: bigint;
-  /** The part of escrow that is cushion. */
+  /** The slice of the escrow that covers a price fall. */
   cushionLamports: bigint;
-  /** Lowest payout the program will settle. */
+  /** The dollar target the buffer is sized to protect. */
+  workerLamports: bigint;
+  /** Lowest payout the buffer is sized for. */
   floorLamports: bigint;
 };
 
@@ -36,21 +40,21 @@ export function quoteFromCents(
 
   const safeCushion = Math.min(5_000, Math.max(0, Math.round(cushionBps)));
 
-  const workerLamports = (BigInt(usdCents) * LAMPORTS_PER_SOL) / BigInt(priceCents);
-  if (workerLamports <= 0n) return null;
+  const escrowLamports = (BigInt(usdCents) * LAMPORTS_PER_SOL) / BigInt(priceCents);
+  if (escrowLamports <= 0n) return null;
 
-  const escrowLamports =
-    (workerLamports * BigInt(10_000 + safeCushion) + 9_999n) / 10_000n;
-  const floorLamports = (workerLamports * 10_000n) / BigInt(10_000 + safeCushion);
+  const cushionLamports =
+    (escrowLamports * BigInt(safeCushion) + 9_999n) / 10_000n;
+  const workerLamports = escrowLamports - cushionLamports;
 
   return {
     usdCents,
     priceCents,
     cushionBps: safeCushion,
-    workerLamports,
     escrowLamports,
-    cushionLamports: escrowLamports - workerLamports,
-    floorLamports,
+    cushionLamports,
+    workerLamports,
+    floorLamports: workerLamports,
   };
 }
 
@@ -64,31 +68,4 @@ export function quoteBounty(usd: number, usdPerSol: number, cushion: number): Do
     Math.round(usdPerSol * 100),
     Math.round(cushion * 10_000)
   );
-}
-
-/**
- * What the worker should receive if the work is accepted at `priceCents`.
- *
- * The dollar amount is re-priced at the settlement rate, then clamped to the
- * range the escrow was sized for: never below the cushion floor, never above
- * what is actually locked.
- */
-export function payoutAtPrice(quote: DollarQuote, priceCents: number): bigint {
-  if (!Number.isFinite(priceCents) || priceCents <= 0) return quote.floorLamports;
-
-  const atCurrent =
-    (BigInt(quote.usdCents) * LAMPORTS_PER_SOL) / BigInt(Math.round(priceCents));
-
-  if (atCurrent < quote.floorLamports) return quote.floorLamports;
-  if (atCurrent > quote.escrowLamports) return quote.escrowLamports;
-  return atCurrent;
-}
-
-/** Rebuild a quote from stored bounty fields without touching floats. */
-export function quoteFromStored(input: {
-  usdCents: number;
-  priceCents: number;
-  cushionBps: number;
-}): DollarQuote | null {
-  return quoteFromCents(input.usdCents, input.priceCents, input.cushionBps);
 }

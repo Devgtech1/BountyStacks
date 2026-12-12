@@ -1,25 +1,20 @@
 import { Buffer } from 'buffer';
 import { PublicKey, SystemProgram, TransactionInstruction } from '@solana/web3.js';
+import { resolveProgramId } from './program';
 
-/** Minimum reward enforced by the on-chain program (0.05 SOL placeholder). */
+/** Minimum reward enforced by the on-chain program (0.05 SOL spam guard). */
 export const MIN_REWARD_LAMPORTS = 50_000_000n;
 
 /** Anchor instruction discriminators: sha256("global:<instruction>")[0..8]. */
 const DISCRIMINATOR = {
-  createTask: Buffer.from([194, 80, 6, 180, 232, 127, 48, 171]),
+  createBounty: Buffer.from([122, 90, 14, 143, 8, 125, 200, 2]),
   submitSolution: Buffer.from([203, 233, 157, 191, 70, 37, 205, 0]),
-  acceptSubmission: Buffer.from([65, 133, 222, 91, 162, 82, 229, 203]),
-  refundExpiredTask: Buffer.from([74, 224, 213, 90, 157, 163, 14, 239]),
+  selectWinner: Buffer.from([119, 66, 44, 236, 79, 158, 82, 51]),
+  refund: Buffer.from([2, 96, 183, 251, 63, 208, 46, 46]),
 } as const;
 
 export function programId(): PublicKey {
-  const value = process.env.NEXT_PUBLIC_SOLANA_PROGRAM_ID;
-
-  if (!value || value === 'REPLACE_AFTER_ANCHOR_DEPLOY') {
-    throw new Error('NEXT_PUBLIC_SOLANA_PROGRAM_ID is not configured.');
-  }
-
-  return new PublicKey(value);
+  return resolveProgramId();
 }
 
 function u64(value: bigint): Buffer {
@@ -34,75 +29,53 @@ function i64(value: bigint): Buffer {
   return buffer;
 }
 
-function u16(value: number): Buffer {
-  const buffer = Buffer.alloc(2);
-  buffer.writeUInt16LE(value);
-  return buffer;
-}
-
-export function taskPda(creator: PublicKey, taskId: bigint): PublicKey {
+/** The bounty's escrow account. The seed prefix is `task` for history. */
+export function bountyPda(creator: PublicKey, bountyId: bigint): PublicKey {
   return PublicKey.findProgramAddressSync(
-    [Buffer.from('task'), creator.toBuffer(), u64(taskId)],
+    [Buffer.from('task'), creator.toBuffer(), u64(bountyId)],
     programId()
   )[0];
 }
 
-export function submissionPda(task: PublicKey, submitter: PublicKey): PublicKey {
+/** The on-chain commitment for one contributor's private submission. */
+export function submissionPda(bounty: PublicKey, submitter: PublicKey): PublicKey {
   return PublicKey.findProgramAddressSync(
-    [Buffer.from('submission'), task.toBuffer(), submitter.toBuffer()],
+    [Buffer.from('submission'), bounty.toBuffer(), submitter.toBuffer()],
     programId()
   )[0];
 }
 
-export function completionPda(task: PublicKey): PublicKey {
-  return PublicKey.findProgramAddressSync([Buffer.from('completion'), task.toBuffer()], programId())[0];
+/** The receipt written when a winner is paid. */
+export function completionPda(bounty: PublicKey): PublicKey {
+  return PublicKey.findProgramAddressSync([Buffer.from('completion'), bounty.toBuffer()], programId())[0];
 }
 
-export function createTaskInstruction(input: {
+/**
+ * Lock `rewardLamports` in escrow. `bountyId` only has to be unique for this
+ * creator; the app uses the current time in milliseconds.
+ */
+export function createBountyInstruction(input: {
   creator: PublicKey;
-  taskId: bigint;
-  requirementsHash: Uint8Array;
-  /** Total escrow: the worker's share plus the volatility cushion. */
+  bountyId: bigint;
+  /** The full amount the winner will receive, in lamports. */
   rewardLamports: bigint;
-  /** The advertised dollar reward, in cents. */
-  usdCents: number;
-  /** The SOL/USD rate the reward was quoted at, in cents per SOL. */
-  priceCents: number;
-  /** The cushion locked on top, in basis points. */
-  cushionBps: number;
   deadline: bigint;
 }): TransactionInstruction {
-  if (input.requirementsHash.length !== 32) {
-    throw new Error('Requirements hash must be 32 bytes.');
-  }
-
-  if (!Number.isInteger(input.usdCents) || input.usdCents <= 0) {
-    throw new Error('Dollar amount must be a positive number of cents.');
-  }
-
-  if (!Number.isInteger(input.priceCents) || input.priceCents <= 0) {
-    throw new Error('SOL price must be a positive number of cents.');
-  }
-
-  if (!Number.isInteger(input.cushionBps) || input.cushionBps < 0 || input.cushionBps > 5_000) {
-    throw new Error('Cushion must be between 0% and 50%.');
+  if (input.rewardLamports < MIN_REWARD_LAMPORTS) {
+    throw new Error('The reward is below the on-chain minimum.');
   }
 
   return new TransactionInstruction({
     programId: programId(),
     keys: [
       { pubkey: input.creator, isSigner: true, isWritable: true },
-      { pubkey: taskPda(input.creator, input.taskId), isSigner: false, isWritable: true },
+      { pubkey: bountyPda(input.creator, input.bountyId), isSigner: false, isWritable: true },
       { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
     ],
     data: Buffer.concat([
-      DISCRIMINATOR.createTask,
-      u64(input.taskId),
-      Buffer.from(input.requirementsHash),
+      DISCRIMINATOR.createBounty,
+      u64(input.bountyId),
       u64(input.rewardLamports),
-      u64(BigInt(input.usdCents)),
-      u64(BigInt(input.priceCents)),
-      u16(input.cushionBps),
       i64(input.deadline),
     ]),
   });
@@ -110,7 +83,7 @@ export function createTaskInstruction(input: {
 
 export function submitSolutionInstruction(input: {
   submitter: PublicKey;
-  task: PublicKey;
+  bounty: PublicKey;
   solutionHash: Uint8Array;
 }): TransactionInstruction {
   if (input.solutionHash.length !== 32) {
@@ -121,45 +94,48 @@ export function submitSolutionInstruction(input: {
     programId: programId(),
     keys: [
       { pubkey: input.submitter, isSigner: true, isWritable: true },
-      { pubkey: input.task, isSigner: false, isWritable: true },
-      { pubkey: submissionPda(input.task, input.submitter), isSigner: false, isWritable: true },
+      { pubkey: input.bounty, isSigner: false, isWritable: true },
+      { pubkey: submissionPda(input.bounty, input.submitter), isSigner: false, isWritable: true },
       { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
     ],
     data: Buffer.concat([DISCRIMINATOR.submitSolution, Buffer.from(input.solutionHash)]),
   });
 }
 
-export function acceptSubmissionInstruction(input: {
+/**
+ * Pay the full escrow to one contributor. The program checks that the signer is
+ * the poster, the bounty is open, and the winner submitted work.
+ */
+export function selectWinnerInstruction(input: {
   creator: PublicKey;
-  task: PublicKey;
+  bounty: PublicKey;
   winner: PublicKey;
-  /** The worker's share, quoted from the current rate by the app. */
-  payoutLamports: bigint;
 }): TransactionInstruction {
   return new TransactionInstruction({
     programId: programId(),
     keys: [
       { pubkey: input.creator, isSigner: true, isWritable: true },
-      { pubkey: input.task, isSigner: false, isWritable: true },
-      { pubkey: submissionPda(input.task, input.winner), isSigner: false, isWritable: false },
+      { pubkey: input.bounty, isSigner: false, isWritable: true },
+      { pubkey: submissionPda(input.bounty, input.winner), isSigner: false, isWritable: false },
       { pubkey: input.winner, isSigner: false, isWritable: true },
-      { pubkey: completionPda(input.task), isSigner: false, isWritable: true },
+      { pubkey: completionPda(input.bounty), isSigner: false, isWritable: true },
       { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
     ],
-    data: Buffer.concat([DISCRIMINATOR.acceptSubmission, u64(input.payoutLamports)]),
+    data: Buffer.concat([DISCRIMINATOR.selectWinner, input.winner.toBuffer()]),
   });
 }
 
-export function refundExpiredTaskInstruction(input: {
+/** Return the escrow to the poster after the deadline, if nobody was paid. */
+export function refundBountyInstruction(input: {
   creator: PublicKey;
-  task: PublicKey;
+  bounty: PublicKey;
 }): TransactionInstruction {
   return new TransactionInstruction({
     programId: programId(),
     keys: [
       { pubkey: input.creator, isSigner: true, isWritable: true },
-      { pubkey: input.task, isSigner: false, isWritable: true },
+      { pubkey: input.bounty, isSigner: false, isWritable: true },
     ],
-    data: Buffer.from(DISCRIMINATOR.refundExpiredTask),
+    data: Buffer.from(DISCRIMINATOR.refund),
   });
 }

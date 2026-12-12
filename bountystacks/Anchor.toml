@@ -1,24 +1,26 @@
+[toolchain]
+
 [features]
-seeds = false
+resolution = true
 skip-lint = false
 
-[programs.localnet]
-bountystacks = "5n4acPr6EXFp1USWDxAtk3Fqiex9tsLa7yTK8wjHz4yg"
 [programs.devnet]
-bountystacks = "5n4acPr6EXFp1USWDxAtk3Fqiex9tsLa7yTK8wjHz4yg"
+bountystacks = "AyTttQPFM1zaidAF3zMjSAgegrgScLVgr1azxfAoqFgH"
+
+[programs.localnet]
+bountystacks = "AyTttQPFM1zaidAF3zMjSAgegrgScLVgr1azxfAoqFgH"
 
 [registry]
 url = "https://api.apr.dev"
 
 [provider]
-cluster = "Localnet"
+cluster = "localnet"
 wallet = "~/.config/solana/id.json"
-
-# The validator needs a few seconds to open its RocksDB ledger (more on a
-# mounted Windows drive). The default wait is too short and `anchor test`
-# fails with "Unable to get latest blockhash".
-[test]
-startup_wait = 20000
 
 [scripts]
 test = "npx ts-mocha -p ./programs/bountystacks/tsconfig.json -t 1000000 programs/bountystacks/tests/**/*.ts"
+
+[test]
+startup_wait = 20000
+shutdown_wait = 2000
+upgradeable = false

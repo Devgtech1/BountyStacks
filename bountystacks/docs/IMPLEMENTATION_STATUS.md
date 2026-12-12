@@ -11,17 +11,17 @@ implementation or an independent review.
 - The GitHub Actions workflow builds the Anchor program and runs the escrow
   suite against a local validator on every push to `main`.
 - The Anchor program compiles with the Solana SBF toolchain and is deployed to
-  devnet at `5n4acPr6EXFp1USWDxAtk3Fqiex9tsLa7yTK8wjHz4yg`, built as an
+  devnet at `AyTttQPFM1zaidAF3zMjSAgegrgScLVgr1azxfAoqFgH`, built as an
   **SBPF v3** ELF (Agave 4.5 refuses anything older).
 - `scripts/e2e.ts` ran the whole money path on devnet against the deployed
-  program: post with escrow, submit, accept, payout to the worker, cushion
-  refund to the poster, and a verify receipt that read `verified: true`.
-- The Anchor test suite passes against a local validator (10 passing) using the
-  regenerated IDL, and the committed `target/idl/bountystacks.json` matches the
-  program's current instructions.
-- Browser transaction builders for `create_task`, `submit_solution`,
-  `accept_submission` and `refund_expired_task` send real devnet transactions.
-- Server-side verification of the on-chain task/submission/completion accounts
+  program: fund the escrow, submit, select one winner, pay the full escrow, and
+  a verify receipt that read `verified: true`.
+- The Anchor test suite passes against a local validator using the regenerated
+  IDL, and the committed `target/idl/bountystacks.json` matches the program's
+  current instructions.
+- Browser transaction builders for `create_bounty`, `submit_solution`,
+  `select_winner` and `refund` send real devnet transactions.
+- Server-side verification of the on-chain bounty/submission/completion accounts
   before the database is updated.
 - Wallet sign-in (nonce challenge + signature) and session cookie handling.
 - Administrator wallet allowlist, admin overview API and `/admin` panel.
@@ -31,33 +31,39 @@ implementation or an independent review.
 
 Implemented:
 
-- `create_task` takes `usd_cents`, `price_cents` and `cushion_bps`, derives
-  `worker_lamports` on-chain and requires escrow to cover the worker share plus
-  the cushion.
-- `accept_submission(payout_lamports)` enforces
-  `floor ≤ payout ≤ available`, pays the winner, refunds the remainder to the
-  creator and writes a completion receipt with the quote, payout and refund.
+- `create_bounty(bounty_id, reward, deadline)` opens one escrow account and
+  transfers exactly `reward` lamports into it. A future deadline and the minimum
+  reward are enforced on-chain.
+- `select_winner(winner_pubkey)` is poster-only, requires an open bounty and a
+  recorded submission from the winner, pays the **full escrow**, writes a
+  completion receipt and flips the status to `Completed`. It cannot run twice.
+- `refund()` is poster-only, requires a passed deadline and zero submissions,
+  and returns the escrow.
 - `src/lib/pricing/sol.ts` reads SOL/USD spot and seven-day history from
-  Coingecko, sizes the cushion from realised volatility (6–20%), and exposes a
-  clearly-labelled fallback.
-- `src/lib/pricing/quote.ts` reproduces the program's integer quote math on the
-  client and server.
-- The create form takes a dollar amount, shows the live quote, cushion and total
-  escrow, and sends the new instruction arguments.
-- The review screen quotes the payout at the live rate, shows the cushion
-  refund, and the accept API independently re-prices and rejects a payout more
-  than 5% away from its own quote.
+  Coingecko, sizes the volatility buffer from realised volatility (6–20%), and
+  exposes a clearly-labelled fallback.
+- `src/lib/pricing/quote.ts` reproduces the escrow math on the client and
+  server: dollars → lamports with integer arithmetic, plus the buffer slice.
+- The create form takes a dollar amount, shows the live quote, buffer and escrow,
+  sends the new instruction, and shows a **Funded on-chain** panel with the
+  Solana Explorer link.
+- The review screen shows the full escrow payout and its live dollar value; the
+  accept API verifies the completion record, the winner, the creator and the
+  exact full-escrow amount before updating the database.
 - Bounty cards, bounty detail, profile, dashboards and the verify receipt show
-  the dollar reward and the Dollar Lock receipt.
+  the dollar reward, the escrow link and the payout transaction.
 
 Trust model and limits:
 
-- Settlement is re-priced by the app, not by an on-chain oracle. The program
-  guarantees the floor and the escrow ceiling; the server guards the live rate.
+- The dollar quote is checked when the bounty is posted: the server re-derives
+  the escrow from the stored quote and requires it to equal the on-chain reward,
+  and rejects a quote more than 40% away from its own Coingecko price.
+- After posting, the escrow is a fixed amount of SOL. A sharp fall can leave the
+  winner's payout below the dollar target; the volatility buffer inside the
+  escrow softens it. The next step is an on-chain price feed with a settlement
+  instruction.
 - The devnet legacy Pyth SOL/USD feed was stale when this was built, so it is
-  not used. A production version should settle against a live oracle.
-- Old task accounts created under the previous layout are not readable by the
-  new client. The devnet marketplace was empty, so no real escrow was affected.
+  not used.
 
 ## Still required before a real-money or production launch
 

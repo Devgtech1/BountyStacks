@@ -110,12 +110,12 @@ async function ensureContributor(creator: Keypair): Promise<Keypair> {
 async function main() {
   // Imported lazily so the .env values above are loaded before the module reads them.
   const {
-    acceptSubmissionInstruction,
-    createTaskInstruction,
+    createBountyInstruction,
+    selectWinnerInstruction,
     submitSolutionInstruction,
-    taskPda,
+    bountyPda,
   } = await import('../src/lib/solana/instructions');
-  const { requirementsMessage, sha256Bytes } = await import('../src/lib/solana/hash');
+  const { sha256Bytes } = await import('../src/lib/solana/hash');
   const { quoteBounty } = await import('../src/lib/pricing/quote');
 
   const creator = loadKeypair(process.env.CREATOR_KEYPAIR || '.devnet/creator.json');
@@ -135,7 +135,7 @@ async function main() {
   const description = 'Write a small TypeScript utility that formats lamports as SOL with three decimals.';
   const criteria = ['Handles zero and large values', 'Has at least one unit test', 'Documented in the README'];
   const deadline = BigInt(Math.floor(Date.now() / 1000) + 3600);
-  const taskId = BigInt(Date.now());
+  const bountyId = BigInt(Date.now());
 
   const price = (await fetch(`${BASE}/api/price`).then((response) => response.json())) as {
     usd?: number;
@@ -147,16 +147,12 @@ async function main() {
   if (!quote) throw new Error('could not quote the bounty');
 
   console.log('\n[1/4] Creating bounty with escrow...');
-  const task = taskPda(creator.publicKey, taskId);
+  const task = bountyPda(creator.publicKey, bountyId);
   const createTx = new Transaction().add(
-    createTaskInstruction({
+    createBountyInstruction({
       creator: creator.publicKey,
-      taskId,
-      requirementsHash: await sha256Bytes(requirementsMessage(description, criteria)),
+      bountyId,
       rewardLamports: quote.escrowLamports,
-      usdCents: quote.usdCents,
-      priceCents: quote.priceCents,
-      cushionBps: quote.cushionBps,
       deadline,
     })
   );
@@ -164,6 +160,7 @@ async function main() {
 
   await api('/api/bounties', creatorCookie, {
     id: task.toBase58(),
+    bountyId: bountyId.toString(),
     title: 'Lamport formatting utility',
     summary: 'Small, tested TypeScript helper for SOL formatting.',
     description,
@@ -183,7 +180,7 @@ async function main() {
   const submissionTx = new Transaction().add(
     submitSolutionInstruction({
       submitter: contributor.publicKey,
-      task,
+      bounty: task,
       solutionHash: await sha256Bytes(content),
     })
   );
@@ -204,11 +201,10 @@ async function main() {
   if (!submissionId) throw new Error('Creator could not see the submission.');
 
   const acceptTx = new Transaction().add(
-    acceptSubmissionInstruction({
+    selectWinnerInstruction({
       creator: creator.publicKey,
-      task,
+      bounty: task,
       winner: contributor.publicKey,
-      payoutLamports: quote.workerLamports,
     })
   );
   const acceptSignature = await sendAndConfirmTransaction(connection, acceptTx, [creator], { commitment: 'confirmed' });

@@ -1,5 +1,5 @@
 {
-  "address": "5n4acPr6EXFp1USWDxAtk3Fqiex9tsLa7yTK8wjHz4yg",
+  "address": "AyTttQPFM1zaidAF3zMjSAgegrgScLVgr1azxfAoqFgH",
   "metadata": {
     "name": "bountystacks",
     "version": "0.1.0",
@@ -8,25 +8,23 @@
   },
   "instructions": [
     {
-      "name": "accept_submission",
+      "name": "create_bounty",
       "docs": [
-        "Accept a submission and settle the dollar promise.",
+        "Create a bounty and lock its reward in escrow.",
         "",
-        "`payout_lamports` is the worker's share, quoted from the live rate by the",
-        "app. The program refuses anything below the floor the cushion was sized",
-        "to cover, so a poster cannot accept work and then drain the escrow with a",
-        "one-lamport payout. Whatever is left in escrow after the payout goes",
-        "straight back to the poster: the cushion is a deposit, not a fee."
+        "`bounty_id` is chosen by the app (it only has to be unique per poster),",
+        "`reward` is the full amount the winner will receive in lamports, and",
+        "`deadline` is when the poster may reclaim an unclaimed escrow."
       ],
       "discriminator": [
-        65,
-        133,
-        222,
-        91,
-        162,
-        82,
-        229,
-        203
+        122,
+        90,
+        14,
+        143,
+        8,
+        125,
+        200,
+        2
       ],
       "accounts": [
         {
@@ -35,7 +33,7 @@
           "signer": true
         },
         {
-          "name": "task",
+          "name": "bounty",
           "writable": true,
           "pda": {
             "seeds": [
@@ -50,19 +48,142 @@
               },
               {
                 "kind": "account",
-                "path": "task.creator",
+                "path": "creator"
+              },
+              {
+                "kind": "arg",
+                "path": "bounty_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "bounty_id",
+          "type": "u64"
+        },
+        {
+          "name": "reward",
+          "type": "u64"
+        },
+        {
+          "name": "deadline",
+          "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "refund",
+      "docs": [
+        "Reclaim an expired bounty that nobody was paid for.",
+        "",
+        "Only the poster can call this, only after the deadline, and only while",
+        "the bounty is still open. Any submission blocks the refund: the escrow",
+        "must stay available for the work that was delivered."
+      ],
+      "discriminator": [
+        2,
+        96,
+        183,
+        251,
+        63,
+        208,
+        46,
+        46
+      ],
+      "accounts": [
+        {
+          "name": "creator",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "bounty",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  115,
+                  107
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "bounty.creator",
                 "account": "Task"
               },
               {
                 "kind": "account",
-                "path": "task.task_id",
+                "path": "bounty.bounty_id",
                 "account": "Task"
               }
             ]
-          },
-          "relations": [
-            "submission"
-          ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "select_winner",
+      "docs": [
+        "Pick one winner and pay them the full escrow.",
+        "",
+        "Only the poster can call this, only for a bounty that is still open, and",
+        "only for a wallet that actually submitted work. The status flips to",
+        "`Completed` and a completion record is written, so the escrow can never",
+        "be released twice."
+      ],
+      "discriminator": [
+        119,
+        66,
+        44,
+        236,
+        79,
+        158,
+        82,
+        51
+      ],
+      "accounts": [
+        {
+          "name": "creator",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "bounty",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  115,
+                  107
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "bounty.creator",
+                "account": "Task"
+              },
+              {
+                "kind": "account",
+                "path": "bounty.bounty_id",
+                "account": "Task"
+              }
+            ]
+          }
         },
         {
           "name": "submission",
@@ -85,11 +206,11 @@
               },
               {
                 "kind": "account",
-                "path": "task"
+                "path": "bounty"
               },
               {
-                "kind": "account",
-                "path": "winner"
+                "kind": "arg",
+                "path": "winner_pubkey"
               }
             ]
           }
@@ -120,7 +241,7 @@
               },
               {
                 "kind": "account",
-                "path": "task"
+                "path": "bounty"
               }
             ]
           }
@@ -132,155 +253,20 @@
       ],
       "args": [
         {
-          "name": "payout_lamports",
-          "type": "u64"
+          "name": "winner_pubkey",
+          "type": "pubkey"
         }
       ]
-    },
-    {
-      "name": "create_task",
-      "docs": [
-        "Create a bounty priced in dollars.",
-        "",
-        "The poster names a dollar amount (`usd_cents`) and the SOL/USD price they",
-        "were quoted (`price_cents`, cents per SOL). The program derives the",
-        "worker's SOL amount from those two numbers, so the on-chain receipt can",
-        "never disagree with the dollar promise. The poster then escrows that",
-        "amount plus a volatility cushion (`cushion_bps`), which is what makes the",
-        "dollar promise survivable if SOL moves before the work is accepted."
-      ],
-      "discriminator": [
-        194,
-        80,
-        6,
-        180,
-        232,
-        127,
-        48,
-        171
-      ],
-      "accounts": [
-        {
-          "name": "creator",
-          "writable": true,
-          "signer": true
-        },
-        {
-          "name": "task",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  116,
-                  97,
-                  115,
-                  107
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "creator"
-              },
-              {
-                "kind": "arg",
-                "path": "task_id"
-              }
-            ]
-          }
-        },
-        {
-          "name": "system_program",
-          "address": "11111111111111111111111111111111"
-        }
-      ],
-      "args": [
-        {
-          "name": "task_id",
-          "type": "u64"
-        },
-        {
-          "name": "requirements_hash",
-          "type": {
-            "array": [
-              "u8",
-              32
-            ]
-          }
-        },
-        {
-          "name": "reward_lamports",
-          "type": "u64"
-        },
-        {
-          "name": "usd_cents",
-          "type": "u64"
-        },
-        {
-          "name": "price_cents",
-          "type": "u64"
-        },
-        {
-          "name": "cushion_bps",
-          "type": "u16"
-        },
-        {
-          "name": "deadline",
-          "type": "i64"
-        }
-      ]
-    },
-    {
-      "name": "refund_expired_task",
-      "discriminator": [
-        74,
-        224,
-        213,
-        90,
-        157,
-        163,
-        14,
-        239
-      ],
-      "accounts": [
-        {
-          "name": "creator",
-          "writable": true,
-          "signer": true
-        },
-        {
-          "name": "task",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  116,
-                  97,
-                  115,
-                  107
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "task.creator",
-                "account": "Task"
-              },
-              {
-                "kind": "account",
-                "path": "task.task_id",
-                "account": "Task"
-              }
-            ]
-          }
-        }
-      ],
-      "args": []
     },
     {
       "name": "submit_solution",
+      "docs": [
+        "Record a private submission's commitment hash on-chain.",
+        "",
+        "The content itself stays encrypted in the app; only this SHA-256 hash is",
+        "public, so a contributor can prove what they delivered without revealing",
+        "it to anyone but the poster."
+      ],
       "discriminator": [
         203,
         233,
@@ -298,7 +284,7 @@
           "signer": true
         },
         {
-          "name": "task",
+          "name": "bounty",
           "writable": true,
           "pda": {
             "seeds": [
@@ -313,12 +299,12 @@
               },
               {
                 "kind": "account",
-                "path": "task.creator",
+                "path": "bounty.creator",
                 "account": "Task"
               },
               {
                 "kind": "account",
-                "path": "task.task_id",
+                "path": "bounty.bounty_id",
                 "account": "Task"
               }
             ]
@@ -346,7 +332,7 @@
               },
               {
                 "kind": "account",
-                "path": "task"
+                "path": "bounty"
               },
               {
                 "kind": "account",
@@ -428,7 +414,7 @@
     {
       "code": 6002,
       "name": "TaskNotOpen",
-      "msg": "This task is not open."
+      "msg": "This bounty is not open."
     },
     {
       "code": 6003,
@@ -438,77 +424,52 @@
     {
       "code": 6004,
       "name": "CreatorCannotSubmit",
-      "msg": "The task creator cannot submit to their own task."
+      "msg": "The bounty creator cannot submit to their own bounty."
     },
     {
       "code": 6005,
-      "name": "Unauthorized",
-      "msg": "Only the task creator may perform this action."
+      "name": "CreatorCannotWin",
+      "msg": "The bounty creator cannot be the winner."
     },
     {
       "code": 6006,
-      "name": "SubmissionTaskMismatch",
-      "msg": "The submission does not belong to this task."
+      "name": "Unauthorized",
+      "msg": "Only the bounty creator may perform this action."
     },
     {
       "code": 6007,
+      "name": "SubmissionTaskMismatch",
+      "msg": "The submission does not belong to this bounty."
+    },
+    {
+      "code": 6008,
       "name": "WinnerMismatch",
       "msg": "The selected winner does not match the submission."
     },
     {
-      "code": 6008,
-      "name": "NoSubmissions",
-      "msg": "There are no submissions for this task."
-    },
-    {
       "code": 6009,
-      "name": "DeadlineNotPassed",
-      "msg": "The task deadline has not passed."
+      "name": "NoSubmissions",
+      "msg": "There are no submissions for this bounty."
     },
     {
       "code": 6010,
+      "name": "DeadlineNotPassed",
+      "msg": "The bounty deadline has not passed."
+    },
+    {
+      "code": 6011,
       "name": "SubmissionsExist",
       "msg": "Contributors have submitted work; escrow cannot be refunded through the expiry path."
     },
     {
-      "code": 6011,
+      "code": 6012,
       "name": "EscrowInsufficient",
       "msg": "Escrow does not contain the expected reward and rent reserve."
     },
     {
-      "code": 6012,
+      "code": 6013,
       "name": "ArithmeticOverflow",
       "msg": "Arithmetic overflow."
-    },
-    {
-      "code": 6013,
-      "name": "InvalidAmount",
-      "msg": "The dollar amount must be greater than zero."
-    },
-    {
-      "code": 6014,
-      "name": "InvalidPrice",
-      "msg": "The SOL price must be greater than zero."
-    },
-    {
-      "code": 6015,
-      "name": "CushionTooLarge",
-      "msg": "The volatility cushion is larger than the program allows."
-    },
-    {
-      "code": 6016,
-      "name": "EscrowBelowQuote",
-      "msg": "Escrow is smaller than the quoted reward plus cushion."
-    },
-    {
-      "code": 6017,
-      "name": "PayoutBelowMinimum",
-      "msg": "The payout is below the floor the cushion protects."
-    },
-    {
-      "code": 6018,
-      "name": "PayoutAboveEscrow",
-      "msg": "The payout is larger than the escrowed balance."
     }
   ],
   "types": [
@@ -532,14 +493,14 @@
           {
             "name": "reward_paid",
             "docs": [
-              "What the worker received."
+              "What the winner received."
             ],
             "type": "u64"
           },
           {
             "name": "refunded",
             "docs": [
-              "The unused cushion returned to the poster."
+              "Always zero for a full-payout escrow."
             ],
             "type": "u64"
           },
@@ -560,7 +521,7 @@
           {
             "name": "cushion_bps",
             "docs": [
-              "The cushion that was locked, in basis points."
+              "The buffer that was included, in basis points."
             ],
             "type": "u16"
           },
@@ -627,11 +588,15 @@
             "type": "pubkey"
           },
           {
-            "name": "task_id",
+            "name": "bounty_id",
             "type": "u64"
           },
           {
             "name": "requirements_hash",
+            "docs": [
+              "SHA-256 of the published requirements. Zero for bounties created through",
+              "the simple escrow entrypoint."
+            ],
             "type": {
               "array": [
                 "u8",
@@ -642,35 +607,35 @@
           {
             "name": "reward_lamports",
             "docs": [
-              "Total locked in escrow: the worker's share plus the cushion."
+              "Total locked in escrow. Paid to the winner in full."
             ],
             "type": "u64"
           },
           {
             "name": "worker_lamports",
             "docs": [
-              "The worker's share at the quoted rate."
+              "The winner's share. Equals `reward_lamports` for simple escrows."
             ],
             "type": "u64"
           },
           {
             "name": "usd_cents",
             "docs": [
-              "The advertised dollar reward, in cents."
+              "Dollar reward, in cents, when the bounty was posted with a dollar quote."
             ],
             "type": "u64"
           },
           {
             "name": "price_cents",
             "docs": [
-              "The SOL/USD rate the reward was quoted at, in cents per SOL."
+              "The SOL/USD rate used for that quote, in cents per SOL."
             ],
             "type": "u64"
           },
           {
             "name": "cushion_bps",
             "docs": [
-              "Volatility cushion locked on top, in basis points."
+              "Volatility buffer that was added on top, in basis points."
             ],
             "type": "u16"
           },

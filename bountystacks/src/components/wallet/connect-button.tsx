@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useWallet } from '@solana/wallet-adapter-react';
+import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { WalletName, WalletReadyState } from '@solana/wallet-adapter-base';
 import { useWalletModal } from '@solana/wallet-adapter-react-ui';
 import { shortWallet } from '@/lib/format';
@@ -84,6 +84,7 @@ async function allowWalletLink(): Promise<boolean> {
 export function ConnectButton() {
   const { publicKey, connected, connecting, disconnect, signMessage, wallets, wallet, connect, select } =
     useWallet();
+  const { connection } = useConnection();
   const { setVisible } = useWalletModal();
   const [busy, setBusy] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
@@ -93,6 +94,7 @@ export function ConnectButton() {
   const [pendingConnect, setPendingConnect] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [balance, setBalance] = useState<number | null>(null);
   // Set when the user opens the standard picker, so that picking a wallet is
   // treated as consent to open it. A wallet remembered from an earlier visit
   // must never do that by itself.
@@ -186,6 +188,42 @@ export function ConnectButton() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [sheetOpen]);
+
+  // Show the connected wallet's spendable balance, and keep it current when
+  // the wallet sends or receives SOL.
+  useEffect(() => {
+    if (!publicKey) {
+      setBalance(null);
+      return;
+    }
+
+    let cancelled = false;
+
+    const read = () => {
+      connection
+        .getBalance(publicKey, 'confirmed')
+        .then((lamports) => {
+          if (!cancelled) setBalance(lamports);
+        })
+        .catch(() => {
+          if (!cancelled) setBalance(null);
+        });
+    };
+
+    void read();
+    const subscription = connection.onAccountChange(
+      publicKey,
+      (info) => {
+        if (!cancelled) setBalance(info.lamports);
+      },
+      'confirmed'
+    );
+
+    return () => {
+      cancelled = true;
+      void connection.removeAccountChangeListener(subscription);
+    };
+  }, [connection, publicKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -401,17 +439,28 @@ export function ConnectButton() {
     );
   }
 
+  const address = publicKey!.toBase58();
+  const balanceLabel = balance === null ? '— SOL' : `${(balance / 1e9).toFixed(3)} SOL`;
+
   if (!authenticated) {
     return (
-      <button className="btn btn-primary" disabled={busy} onClick={signIn}>
-        {busy ? 'Signing…' : `Sign in · ${shortWallet(publicKey!.toBase58())}`}
-      </button>
+      <div className="wallet-chip" title={address}>
+        <span className="wallet-chip-address">{shortWallet(address)}</span>
+        <span className="wallet-chip-balance">{balanceLabel}</span>
+        <button className="wallet-chip-action" disabled={busy} onClick={signIn}>
+          {busy ? 'Signing…' : 'Sign in'}
+        </button>
+      </div>
     );
   }
 
   return (
-    <button className="btn btn-secondary" onClick={signOut}>
-      {shortWallet(publicKey!.toBase58())} · Sign out
-    </button>
+    <div className="wallet-chip" title={address}>
+      <span className="wallet-chip-address">{shortWallet(address)}</span>
+      <span className="wallet-chip-balance">{balanceLabel}</span>
+      <button className="wallet-chip-action" onClick={signOut}>
+        Disconnect
+      </button>
+    </div>
   );
 }

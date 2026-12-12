@@ -7,13 +7,13 @@ This is the exact procedure used to build, deploy and verify BountyStacks.
 | Item | Value |
 | --- | --- |
 | Cluster | Solana devnet |
-| Program ID | `5n4acPr6EXFp1USWDxAtk3Fqiex9tsLa7yTK8wjHz4yg` |
-| Program data account | `DtarwshXPZ8DGMNdBJ9LXgNmHCXLLjGUZTUJEypoWxDf` |
+| Program ID | `AyTttQPFM1zaidAF3zMjSAgegrgScLVgr1azxfAoqFgH` |
+| Program data account | `5SZ2r6XjEcPmtPY7KS4GR9jHrk4L4T5zqTkYbUutBVuC` |
 | Upgrade authority | `fDU4KBfU3LSwnGTfTMsZXRp673J7E5RVPz1nQb9WEsf` |
-| Deploy signature | `2mBf5q8cn9A8yQYnWiw3XhzFN4ZzJG4tag8biBE9Y23Yht4UEpQHfKwEEYHkFBLJmmUqZNGXCD7u2HvHYmeyqtKg` |
-| Deploy slot | `530630979` |
-| Artifact | SBPF v3, 237,208 bytes, `e_flags = 3` |
-| Explorer | https://explorer.solana.com/address/5n4acPr6EXFp1USWDxAtk3Fqiex9tsLa7yTK8wjHz4yg?cluster=devnet |
+| Deploy signature | `5DxzTsJ7UF6Jr3jsQ8Zg7XX2KonZAzszEVQWry7Dt9afBsY9ayzuNoYaxNQ9pJTxNhrYhwr2JTMHXJjxpcXNyvsv` |
+| Deploy slot | `532385313` |
+| Artifact | SBPF v3, 234,520 bytes, `e_flags = 3` |
+| Explorer | https://explorer.solana.com/address/AyTttQPFM1zaidAF3zMjSAgegrgScLVgr1azxfAoqFgH?cluster=devnet |
 
 The upgrade authority keypair lives **outside** the repository. Back it up
 securely; without it the program cannot be upgraded.
@@ -32,7 +32,10 @@ securely; without it the program cannot be upgraded.
 Vercel environment variables (Production, Preview, Development):
 `DATABASE_URL`, `SESSION_SECRET`, `SUBMISSION_ENCRYPTION_KEY`,
 `ADMIN_WALLET_ADDRESSES`, `NEXT_PUBLIC_SOLANA_CLUSTER`,
-`NEXT_PUBLIC_SOLANA_RPC_URL`, `NEXT_PUBLIC_SOLANA_PROGRAM_ID`, `APP_URL`.
+`NEXT_PUBLIC_SOLANA_RPC_URL`, `APP_URL`. The deployed program address is the
+default in `src/lib/solana/program.ts`, so no program-id variable is required in
+production; `NEXT_PUBLIC_PROGRAM_ID_OVERRIDE` exists only to point a local build
+elsewhere.
 
 ## 1. Toolchain
 
@@ -98,17 +101,23 @@ they do not affect the build.
 
 ```bash
 solana config set --url https://api.devnet.solana.com
-solana balance                 # the deployer needs ~1.5 SOL
+solana balance                 # a fresh deploy needs ~0.62 SOL for program rent
 solana program deploy target/deploy/bountystacks.so \
   --program-id target/deploy/bountystacks-keypair.json \
   --upgrade-authority .devnet/creator.json \
   --max-sign-attempts 100
 ```
 
-An upgrade needs the same again: the CLI writes the buffer in chunks, so it
-temporarily needs ~0.9 SOL of buffer rent for a ~237 KB program, refunded when
-the buffer closes. If a deploy fails mid-way the buffer is left behind; recover
-the rent with:
+A fresh deploy of a ~235 KB program costs about **0.61 SOL** of rent plus
+transaction fees. An upgrade behaves the same way: the CLI writes a buffer in
+chunks, then folds it into the program data account, so budget roughly the same
+amount again.
+
+**Never `solana program close` a program whose address you still need.** The
+loader deletes the program data account, and `solana program deploy` then
+refuses the address with `Program <id> has been closed, use a new Program Id`.
+Any bounty accounts owned by it become permanently unpayable. To recover rent
+from a *buffer* only, use:
 
 ```bash
 solana program close --buffers --authority .devnet/creator.json \
@@ -121,8 +130,9 @@ If the new `.so` is larger than the program data account, extend it first:
 solana program extend <PROGRAM_ID> 20480 -k .devnet/creator.json
 ```
 
-Devnet SOL must come from https://faucet.solana.com — the JSON-RPC faucet is
-closed. 2 SOL covers the rent and a few upgrades.
+Devnet SOL must come from https://faucet.solana.com (GitHub sign-in); the
+JSON-RPC faucet is rate-limited and often closed. 2 SOL covers the rent and a
+few upgrades.
 
 `anchor keys sync` rewrites the `[programs.devnet]` entry in `Anchor.toml` but
 can leave `[programs.localnet]` at the old id. If `anchor test` then fails with
@@ -166,7 +176,6 @@ npx vercel env add SUBMISSION_ENCRYPTION_KEY production
 npx vercel env add ADMIN_WALLET_ADDRESSES production
 npx vercel env add NEXT_PUBLIC_SOLANA_CLUSTER production
 npx vercel env add NEXT_PUBLIC_SOLANA_RPC_URL production
-npx vercel env add NEXT_PUBLIC_SOLANA_PROGRAM_ID production
 npx vercel env add APP_URL production
 npx vercel --prod
 ```

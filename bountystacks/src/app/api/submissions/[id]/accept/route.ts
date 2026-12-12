@@ -5,11 +5,10 @@ import { getSession } from '@/lib/auth/session';
 import { solanaConnection } from '@/lib/solana/connection';
 import { programId, verifyProgramTransaction } from '@/lib/solana/verify';
 import { getSolPrice } from '@/lib/pricing/sol';
-import { payoutAtPrice, quoteFromStored } from '@/lib/pricing/quote';
 import { safeErrorMessage } from '@/lib/api/errors';
 
 /**
- * On-chain CompletionRecord layout (Borsh, 8-byte discriminator first):
+ * On-chain completion record layout (Borsh, 8-byte discriminator first):
  *   8 task · 40 creator · 72 winner · 104 reward_paid · 112 refunded
  *   120 usd_cents · 128 price_cents · 136 cushion_bps · 138 accepted_at
  *   146 requirements_hash · 178 bump
@@ -69,9 +68,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       );
     }
 
-    const taskKey = new PublicKey(submission.bountyId);
+    const bountyKey = new PublicKey(submission.bountyId);
     const [completionPda] = PublicKey.findProgramAddressSync(
-      [Buffer.from('completion'), taskKey.toBuffer()],
+      [Buffer.from('completion'), bountyKey.toBuffer()],
       programId()
     );
 
@@ -88,19 +87,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const winner = data.subarray(72, 104);
     const rewardPaid = data.readBigUInt64LE(104);
     const refunded = data.readBigUInt64LE(112);
-    const usdCents = Number(data.readBigUInt64LE(120));
-    const priceCents = Number(data.readBigUInt64LE(128));
-    const cushionBps = data.readUInt16LE(136);
     const acceptedAt = Number(data.readBigInt64LE(138));
-    const requirementsHash = data.subarray(146, 178).toString('hex');
 
     const escrow = submission.bounty.rewardLamports;
     const matches =
-      task.equals(taskKey.toBuffer()) &&
+      task.equals(bountyKey.toBuffer()) &&
       creator.equals(new PublicKey(session.wallet).toBuffer()) &&
       winner.equals(new PublicKey(submission.contributorWallet).toBuffer()) &&
-      rewardPaid + refunded === escrow &&
-      requirementsHash === submission.bounty.requirementsHash;
+      refunded === 0n &&
+      rewardPaid === escrow;
 
     if (!matches) {
       return NextResponse.json(
@@ -109,66 +104,19 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       );
     }
 
-    let payoutPriceCents = priceCents;
+    // The payout rate is only a display figure. Prefer the server's own live
+    // quote; fall back to the poster's quote when Coingecko is unreachable.
+    let payoutPriceCents = submission.bounty.priceCents;
 
-    if (submission.bounty.usdCents > 0) {
-      const stored = quoteFromStored({
-        usdCents: submission.bounty.usdCents,
-        priceCents: submission.bounty.priceCents,
-        cushionBps: submission.bounty.cushionBps,
-      });
-
-      if (!stored) {
-        return NextResponse.json({ error: 'The stored Dollar Lock quote is invalid.' }, { status: 409 });
-      }
-
-      const floor =
-        (submission.bounty.workerLamports * 10_000n) /
-        BigInt(10_000 + submission.bounty.cushionBps);
-
-      if (rewardPaid < floor) {
-        return NextResponse.json(
-          { error: 'The on-chain payout is below the Dollar Lock floor.' },
-          { status: 409 }
-        );
-      }
-
-      // Re-price the promise at the server's own rate and require the payout to
-      // land within 5%. This stops a creator from quietly underpaying a worker
-      // by settling far below the live rate while staying above the floor.
-      //
-      // Skipped when Coingecko is unreachable: the on-chain floor still applies,
-      // and comparing against a fallback constant would reject honest payouts.
-      const live = await getSolPrice();
-
-      if (live.source === 'coingecko') {
-        const serverCents = Math.round(live.usd * 100);
-        const expected = payoutAtPrice(stored, serverCents);
-        const tolerance = expected / 20n;
-
-        if (rewardPaid + tolerance < expected || rewardPaid > expected + tolerance) {
-          return NextResponse.json(
-            { error: 'The on-chain payout does not match the live Dollar Lock rate. Refresh and try again.' },
-            { status: 409 }
-          );
-        }
-
-        // Record which rate actually settled the work. The client sends the rate
-        // it used; accept it only when it is close to the server's own quote.
-        const claimed = body.payoutPriceCents;
-        payoutPriceCents =
-          typeof claimed === 'number' &&
-          Number.isFinite(claimed) &&
-          claimed > 0 &&
-          Math.abs(claimed - serverCents) / serverCents <= 0.1
-            ? Math.round(claimed)
-            : serverCents;
-      }
-    } else if (rewardPaid !== escrow) {
-      return NextResponse.json(
-        { error: 'The on-chain payout does not match the escrowed reward.' },
-        { status: 409 }
-      );
+    const live = await getSolPrice();
+    if (live.source === 'coingecko' && live.usd > 0) {
+      payoutPriceCents = Math.round(live.usd * 100);
+    } else if (
+      typeof body.payoutPriceCents === 'number' &&
+      Number.isFinite(body.payoutPriceCents) &&
+      body.payoutPriceCents > 0
+    ) {
+      payoutPriceCents = Math.round(body.payoutPriceCents);
     }
 
     await db.$transaction([
@@ -189,14 +137,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
           bountyId: submission.bountyId,
           winnerWallet: submission.contributorWallet,
           rewardLamports: rewardPaid,
-          refundedLamports: refunded,
-          usdCents,
-          priceCents,
+          refundedLamports: 0n,
+          usdCents: submission.bounty.usdCents,
+          priceCents: submission.bounty.priceCents,
           payoutPriceCents,
-          cushionBps,
+          cushionBps: submission.bounty.cushionBps,
           signature: body.txSignature,
           completedAt: new Date(acceptedAt * 1000),
-          requirementsHash,
+          requirementsHash: submission.bounty.requirementsHash,
         },
       }),
     ]);

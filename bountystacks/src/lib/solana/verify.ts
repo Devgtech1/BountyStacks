@@ -1,5 +1,6 @@
 import { PublicKey } from '@solana/web3.js';
 import { solanaConnection } from './connection';
+import { resolveProgramId } from './program';
 
 /**
  * A checked, user-safe rejection from transaction verification. Anything else
@@ -20,13 +21,7 @@ type CompiledInstruction = {
 };
 
 export function programId(): PublicKey {
-  const value = process.env.NEXT_PUBLIC_SOLANA_PROGRAM_ID;
-
-  if (!value || value === 'REPLACE_AFTER_ANCHOR_DEPLOY') {
-    throw new Error('NEXT_PUBLIC_SOLANA_PROGRAM_ID is not configured');
-  }
-
-  return new PublicKey(value);
+  return resolveProgramId();
 }
 
 /**

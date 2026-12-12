@@ -11,11 +11,9 @@ import {
 import { strict as assert } from 'assert';
 import { createHash } from 'crypto';
 
-const USD_CENTS = 2_500; // $25
-const PRICE_CENTS = 5_600; // $56.00 per SOL
-const CUSHION_BPS = 1_200; // 12%
+const REWARD = new BN(0.25 * LAMPORTS_PER_SOL);
 
-describe('BountyStacks Dollar Lock lifecycle', () => {
+describe('BountyStacks escrow lifecycle', () => {
   const provider = anchor.AnchorProvider.env();
   anchor.setProvider(provider);
 
@@ -23,100 +21,66 @@ describe('BountyStacks Dollar Lock lifecycle', () => {
   const creator = provider.wallet.publicKey;
   const contributor = Keypair.generate();
   const otherWallet = Keypair.generate();
-  let nextTaskId = new BN(Date.now());
+  let nextBountyId = new BN(Date.now());
 
   const sha = (value: string): number[] =>
     Array.from(createHash('sha256').update(value).digest());
 
-  /** Reproduce the program's integer quote so the test and the program agree. */
-  function quote(
-    usdCents = USD_CENTS,
-    priceCents = PRICE_CENTS,
-    cushionBps = CUSHION_BPS,
-  ): { worker: BN; escrow: BN; floor: BN } {
-    const worker = new BN(usdCents)
-      .mul(new BN(LAMPORTS_PER_SOL))
-      .div(new BN(priceCents));
-    const escrow = worker
-      .mul(new BN(10_000 + cushionBps))
-      .add(new BN(9_999))
-      .div(new BN(10_000));
-    const floor = worker.mul(new BN(10_000)).div(new BN(10_000 + cushionBps));
-    return { worker, escrow, floor };
+  function bountyId(): BN {
+    nextBountyId = nextBountyId.addn(1);
+    return nextBountyId;
   }
 
-  function taskId(): BN {
-    nextTaskId = nextTaskId.addn(1);
-    return nextTaskId;
-  }
-
-  function taskPda(id: BN): PublicKey {
+  function bountyPda(creatorKey: PublicKey, id: BN): PublicKey {
     return PublicKey.findProgramAddressSync(
-      [Buffer.from('task'), creator.toBuffer(), id.toArrayLike(Buffer, 'le', 8)],
+      [Buffer.from('task'), creatorKey.toBuffer(), id.toArrayLike(Buffer, 'le', 8)],
       program.programId,
     )[0];
   }
 
-  function submissionPda(task: PublicKey, wallet: PublicKey): PublicKey {
+  function submissionPda(bounty: PublicKey, wallet: PublicKey): PublicKey {
     return PublicKey.findProgramAddressSync(
-      [Buffer.from('submission'), task.toBuffer(), wallet.toBuffer()],
+      [Buffer.from('submission'), bounty.toBuffer(), wallet.toBuffer()],
       program.programId,
     )[0];
   }
 
-  function completionPda(task: PublicKey): PublicKey {
+  function completionPda(bounty: PublicKey): PublicKey {
     return PublicKey.findProgramAddressSync(
-      [Buffer.from('completion'), task.toBuffer()],
+      [Buffer.from('completion'), bounty.toBuffer()],
       program.programId,
     )[0];
   }
 
-  async function createTask(
-    id: BN,
+  async function createBounty(
     options: {
+      id?: BN;
+      reward?: BN;
       deadlineOffsetSeconds?: number;
-      usdCents?: number;
-      priceCents?: number;
-      cushionBps?: number;
-      escrow?: BN;
     } = {},
-  ): Promise<PublicKey> {
-    const {
-      deadlineOffsetSeconds = 3600,
-      usdCents = USD_CENTS,
-      priceCents = PRICE_CENTS,
-      cushionBps = CUSHION_BPS,
-      escrow,
-    } = options;
-
-    const task = taskPda(id);
+  ): Promise<{ bounty: PublicKey; id: BN }> {
+    const id = options.id ?? bountyId();
+    const reward = options.reward ?? REWARD;
+    const deadlineOffsetSeconds = options.deadlineOffsetSeconds ?? 3600;
+    const bounty = bountyPda(creator, id);
     const deadline = new BN(Math.floor(Date.now() / 1000) + deadlineOffsetSeconds);
-    const rewardLamports = escrow ?? quote(usdCents, priceCents, cushionBps).escrow;
 
     await program.methods
-      .createTask(
-        id,
-        sha(`requirements-${id.toString()}`),
-        rewardLamports,
-        new BN(usdCents),
-        new BN(priceCents),
-        cushionBps,
-        deadline,
-      )
-      .accounts({ creator, task, systemProgram: SystemProgram.programId })
+      .createBounty(id, reward, deadline)
+      .accounts({ creator, bounty, systemProgram: SystemProgram.programId })
       .rpc();
 
-    return task;
+    return { bounty, id };
   }
 
-  async function submit(task: PublicKey, text = 'private submission content hash'): Promise<PublicKey> {
-    const submission = submissionPda(task, contributor.publicKey);
+  async function submit(bounty: PublicKey, text = 'private submission content hash'): Promise<PublicKey> {
+    const submission = submissionPda(bounty, contributor.publicKey);
 
     await program.methods
       .submitSolution(sha(text))
       .accounts({
         submitter: contributor.publicKey,
-        task,
+        bounty,
         submission,
         systemProgram: SystemProgram.programId,
       })
@@ -124,6 +88,27 @@ describe('BountyStacks Dollar Lock lifecycle', () => {
       .rpc();
 
     return submission;
+  }
+
+  async function selectWinner(
+    bounty: PublicKey,
+    winner = contributor.publicKey,
+    signer: Keypair | null = null,
+  ): Promise<void> {
+    const submission = submissionPda(bounty, winner);
+
+    await program.methods
+      .selectWinner(winner)
+      .accounts({
+        creator: signer?.publicKey ?? creator,
+        bounty,
+        submission,
+        winner,
+        completion: completionPda(bounty),
+        systemProgram: SystemProgram.programId,
+      })
+      .signers(signer ? [signer] : [])
+      .rpc();
   }
 
   async function expectFailure(
@@ -144,11 +129,11 @@ describe('BountyStacks Dollar Lock lifecycle', () => {
   }
 
   /**
-   * Wait until the validator's clock passes the task deadline. A fixed sleep is
-   * flaky because the local validator's clock drifts from wall-clock time.
+   * Wait until the validator's clock passes the bounty deadline. A fixed sleep
+   * is flaky because the local validator's clock drifts from wall-clock time.
    */
-  async function waitUntilExpired(task: PublicKey): Promise<void> {
-    const account = await program.account.task.fetch(task);
+  async function waitUntilExpired(bounty: PublicKey): Promise<void> {
+    const account = await program.account.task.fetch(bounty);
     const deadline = account.deadline.toNumber();
 
     for (let attempt = 0; attempt < 120; attempt += 1) {
@@ -160,7 +145,7 @@ describe('BountyStacks Dollar Lock lifecycle', () => {
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
 
-    throw new Error('The validator clock did not pass the task deadline.');
+    throw new Error('The validator clock did not pass the bounty deadline.');
   }
 
   before(async () => {
@@ -170,194 +155,155 @@ describe('BountyStacks Dollar Lock lifecycle', () => {
         2 * LAMPORTS_PER_SOL,
       );
       const latest = await provider.connection.getLatestBlockhash();
-      await provider.connection.confirmTransaction(
-        { signature, ...latest },
-        'confirmed',
-      );
+      await provider.connection.confirmTransaction({ signature, ...latest }, 'confirmed');
     }
   });
 
-  it('pays the quoted dollars, refunds the cushion and records the receipt', async () => {
-    const id = taskId();
-    const q = quote();
-    const task = await createTask(id);
-    const submission = await submit(task);
-    const completion = completionPda(task);
+  it('locks the full reward in a fresh escrow account', async () => {
+    const { bounty, id } = await createBounty();
+    const account = await program.account.task.fetch(bounty);
 
-    const beforeBalance = await provider.connection.getBalance(contributor.publicKey);
-    await program.methods
-      .acceptSubmission(q.worker)
-      .accounts({
-        creator,
-        task,
-        submission,
-        winner: contributor.publicKey,
-        completion,
-        systemProgram: SystemProgram.programId,
-      })
-      .rpc();
-    const afterBalance = await provider.connection.getBalance(contributor.publicKey);
+    assert.equal(account.creator.toBase58(), creator.toBase58());
+    assert.equal(account.bountyId.toString(), id.toString());
+    assert.equal(account.rewardLamports.toString(), REWARD.toString());
+    assert.equal(account.deadline.toNumber() > Math.floor(Date.now() / 1000), true);
+    assert.equal(account.submissionCount, 0);
+    assert.deepEqual(account.status, { open: {} });
 
-    assert.equal(afterBalance - beforeBalance, q.worker.toNumber());
+    const balance = await provider.connection.getBalance(bounty);
+    assert(balance >= REWARD.toNumber(), 'escrow account should hold the reward');
+  });
 
-    const record = await program.account.completionRecord.fetch(completion);
+  it('pays the winner the full escrow and cannot pay twice', async () => {
+    const { bounty } = await createBounty();
+    await submit(bounty);
+
+    const before = await provider.connection.getBalance(contributor.publicKey);
+    await selectWinner(bounty);
+    const after = await provider.connection.getBalance(contributor.publicKey);
+
+    assert.equal(after - before, REWARD.toNumber());
+
+    const record = await program.account.completionRecord.fetch(completionPda(bounty));
     assert.equal(record.winner.toBase58(), contributor.publicKey.toBase58());
-    assert.equal(record.rewardPaid.toString(), q.worker.toString());
-    assert.equal(record.refunded.toString(), q.escrow.sub(q.worker).toString());
-    assert.equal(record.usdCents.toNumber(), USD_CENTS);
-    assert.equal(record.priceCents.toNumber(), PRICE_CENTS);
-    assert.equal(record.cushionBps, CUSHION_BPS);
+    assert.equal(record.rewardPaid.toString(), REWARD.toString());
+    assert.equal(record.refunded.toString(), '0');
+
+    const account = await program.account.task.fetch(bounty);
+    assert.deepEqual(account.status, { completed: {} });
+
+    await expectFailure(selectWinner(bounty), 'already in use');
+  });
+
+  it('rejects a winner selected by anyone other than the poster', async () => {
+    const { bounty } = await createBounty();
+    await submit(bounty);
+
+    await expectFailure(selectWinner(bounty, contributor.publicKey, otherWallet), 'Unauthorized');
+  });
+
+  it('rejects a payout to a wallet that never submitted', async () => {
+    const { bounty } = await createBounty();
+    await submit(bounty);
+
+    // A submission PDA for this wallet cannot exist, so the account check fails
+    // before the payout.
+    await expectFailure(selectWinner(bounty, otherWallet.publicKey), 'AccountNotInitialized');
+  });
+
+  it('rejects a bounty without any submissions', async () => {
+    const { bounty } = await createBounty();
+
+    await expectFailure(selectWinner(bounty, contributor.publicKey), 'AccountNotInitialized');
+  });
+
+  it('refunds the escrow after the deadline when nobody was paid', async () => {
+    const { bounty } = await createBounty({ deadlineOffsetSeconds: 5 });
+    await waitUntilExpired(bounty);
+
+    await program.methods.refund().accounts({ creator, bounty }).rpc();
+
+    const account = await program.account.task.fetch(bounty);
+    assert.deepEqual(account.status, { refunded: {} });
+  });
+
+  it('refuses a refund before the deadline', async () => {
+    const { bounty } = await createBounty();
+
+    await expectFailure(
+      program.methods.refund().accounts({ creator, bounty }).rpc(),
+      'DeadlineNotPassed',
+    );
+  });
+
+  it('refuses a refund once work has been submitted', async () => {
+    const { bounty } = await createBounty({ deadlineOffsetSeconds: 5 });
+    await submit(bounty, 'work submitted before expiry');
+
+    await waitUntilExpired(bounty);
+    await expectFailure(
+      program.methods.refund().accounts({ creator, bounty }).rpc(),
+      'SubmissionsExist',
+    );
+  });
+
+  it('refuses a refund signed by a wallet other than the poster', async () => {
+    const { bounty } = await createBounty({ deadlineOffsetSeconds: 5 });
+    await waitUntilExpired(bounty);
 
     await expectFailure(
       program.methods
-        .acceptSubmission(q.worker)
-        .accounts({
-          creator,
-          task,
-          submission,
-          winner: contributor.publicKey,
-          completion,
-          systemProgram: SystemProgram.programId,
-        })
+        .refund()
+        .accounts({ creator: otherWallet.publicKey, bounty })
+        .signers([otherWallet])
         .rpc(),
-      'already in use',
+      'Unauthorized',
     );
   });
 
-  it('rejects a payout below the cushion floor', async () => {
-    const id = taskId();
-    const q = quote();
-    const task = await createTask(id);
-    const submission = await submit(task);
-
-    await expectFailure(
-      program.methods
-        .acceptSubmission(q.floor.subn(1))
-        .accounts({
-          creator,
-          task,
-          submission,
-          winner: contributor.publicKey,
-          completion: completionPda(task),
-          systemProgram: SystemProgram.programId,
-        })
-        .rpc(),
-      'PayoutBelowMinimum',
-    );
-  });
-
-  it('rejects a payout above the escrowed balance', async () => {
-    const id = taskId();
-    const q = quote();
-    const task = await createTask(id);
-    const submission = await submit(task);
-
-    await expectFailure(
-      program.methods
-        .acceptSubmission(q.escrow.addn(1))
-        .accounts({
-          creator,
-          task,
-          submission,
-          winner: contributor.publicKey,
-          completion: completionPda(task),
-          systemProgram: SystemProgram.programId,
-        })
-        .rpc(),
-      'PayoutAboveEscrow',
-    );
-  });
-
-  it('rejects escrow smaller than the quote plus cushion', async () => {
-    const id = taskId();
-    const q = quote();
-
-    await expectFailure(
-      createTask(id, { escrow: q.worker }),
-      'EscrowBelowQuote',
-    );
-  });
-
-  it('rejects a dollar reward whose escrow is below the on-chain minimum', async () => {
-    const id = taskId();
-
-    await expectFailure(
-      createTask(id, { usdCents: 100, escrow: quote(100).escrow }),
-      'RewardBelowMinimum',
-    );
-  });
-
-  it('rejects a zero SOL price', async () => {
-    const id = taskId();
-    const task = taskPda(id);
+  it('refuses a reward below the on-chain minimum', async () => {
+    const id = bountyId();
+    const bounty = bountyPda(creator, id);
     const deadline = new BN(Math.floor(Date.now() / 1000) + 3600);
 
     await expectFailure(
       program.methods
-        .createTask(id, sha('zero price'), new BN(0), new BN(USD_CENTS), new BN(0), CUSHION_BPS, deadline)
-        .accounts({ creator, task, systemProgram: SystemProgram.programId })
+        .createBounty(id, new BN(1), deadline)
+        .accounts({ creator, bounty, systemProgram: SystemProgram.programId })
         .rpc(),
-      'InvalidPrice',
+      'RewardBelowMinimum',
     );
   });
 
-  it('prevents the creator from submitting to their own task', async () => {
-    const id = taskId();
-    const task = await createTask(id);
-    const submission = submissionPda(task, creator);
+  it('refuses a deadline in the past', async () => {
+    const id = bountyId();
+    const bounty = bountyPda(creator, id);
+    const deadline = new BN(Math.floor(Date.now() / 1000) - 1);
+
+    await expectFailure(
+      program.methods
+        .createBounty(id, REWARD, deadline)
+        .accounts({ creator, bounty, systemProgram: SystemProgram.programId })
+        .rpc(),
+      'DeadlineMustBeFuture',
+    );
+  });
+
+  it('refuses a poster who tries to submit to their own bounty', async () => {
+    const { bounty } = await createBounty();
+    const submission = submissionPda(bounty, creator);
 
     await expectFailure(
       program.methods
         .submitSolution(sha('self submission'))
         .accounts({
           submitter: creator,
-          task,
+          bounty,
           submission,
           systemProgram: SystemProgram.programId,
         })
         .rpc(),
       'CreatorCannotSubmit',
-    );
-  });
-
-  it('refunds an expired task when no contributor submitted', async () => {
-    const id = taskId();
-    const task = await createTask(id, { deadlineOffsetSeconds: 5 });
-    await waitUntilExpired(task);
-
-    await program.methods
-      .refundExpiredTask()
-      .accounts({ creator, task })
-      .rpc();
-
-    const account = await program.account.task.fetch(task);
-    assert.deepEqual(account.status, { refunded: {} });
-  });
-
-  it('prevents a refund after a contributor has submitted work', async () => {
-    const id = taskId();
-    const task = await createTask(id, { deadlineOffsetSeconds: 5 });
-    await submit(task, 'work submitted before expiry');
-
-    await waitUntilExpired(task);
-    await expectFailure(
-      program.methods.refundExpiredTask().accounts({ creator, task }).rpc(),
-      'SubmissionsExist',
-    );
-  });
-
-  it('rejects an expiry refund signed by a wallet other than the creator', async () => {
-    const id = taskId();
-    const task = await createTask(id, { deadlineOffsetSeconds: 5 });
-    await waitUntilExpired(task);
-
-    await expectFailure(
-      program.methods
-        .refundExpiredTask()
-        .accounts({ creator: otherWallet.publicKey, task })
-        .signers([otherWallet])
-        .rpc(),
-      'Unauthorized',
     );
   });
 });

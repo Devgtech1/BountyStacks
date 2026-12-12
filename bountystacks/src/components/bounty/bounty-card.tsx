@@ -69,7 +69,7 @@ export function BountyCard({ bounty, money }: { bounty: BountyCardData; money?: 
         ) : (
           <div className="flex items-baseline gap-2">
             <span className="text-2xl font-black tracking-[-.03em]">{formatUsd(usd)}</span>
-            <span className="muted text-xs">≈ {formatSol(workerSol)} SOL</span>
+            <span className="muted text-xs">≈ {formatSol(workerSol)} SOL locked</span>
           </div>
         )}
         {cushion ? (
@@ -77,7 +77,7 @@ export function BountyCard({ bounty, money }: { bounty: BountyCardData; money?: 
             className="mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-bold"
             style={{ background: 'var(--green-soft)', color: 'var(--green)' }}
           >
-            <LockKeyhole size={11} /> covered to &minus;{formatPercent(cushion)}
+            <LockKeyhole size={11} /> {formatPercent(cushion)} buffer inside
           </span>
         ) : null}
       </div>

@@ -20,7 +20,7 @@ A bounty board where the reward is written in dollars and protected against SOL'
 | --- | --- |
 | Live app | https://bountystacks.vercel.app |
 | Source | https://github.com/Devgtech1/BountyStacks |
-| Program (devnet) | https://explorer.solana.com/address/5n4acPr6EXFp1USWDxAtk3Fqiex9tsLa7yTK8wjHz4yg?cluster=devnet |
+| Program (devnet) | https://explorer.solana.com/address/AyTttQPFM1zaidAF3zMjSAgegrgScLVgr1azxfAoqFgH?cluster=devnet |
 | Demo video | _add the recorded link before submitting_ |
 
 ## Full description
@@ -30,25 +30,26 @@ A bounty board where the reward is written in dollars and protected against SOL'
 **What we built.** BountyStacks is a bounty board where the poster names a **dollar amount**. Dollar Lock turns that promise into a real escrow:
 
 1. The poster types `$25`. Coingecko quotes SOL/USD and the app measures SOL's last seven days of volatility.
-2. The program derives the worker's SOL share from that quote and requires escrow of `worker share + cushion`, where the cushion is scaled to the measured volatility (clamped to 6–20%).
-3. On acceptance the promise is re-priced at the live rate, clamped between an on-chain floor and the escrow balance. The worker gets the dollars; the unused cushion returns to the poster in the same transaction.
-4. A `CompletionRecord` stores the promised dollars, the quoted rate, the amount paid, the refund and the cushion, so anyone can check the receipt.
+2. The app converts the dollars into lamports with integer arithmetic and locks the whole amount in one escrow account. A volatility-sized slice of that escrow (clamped to 6–20%) is the price buffer: it keeps the payout near the dollar target if SOL falls before the work is paid.
+3. One wallet approval funds the escrow. The bounty page shows **Funded on-chain** with a link to the escrow account on Solana Explorer.
+4. The poster picks one submission; the program pays that wallet the **entire escrow** in one transaction and writes a `CompletionRecord` with the dollar reward, the quote, the buffer and the amount paid. The winner sees the payout and its transaction link.
+5. If nobody submitted by the deadline, the poster reclaims the escrow with a second approval.
 
-The program never trusts a floating-point number: `create_task` derives `worker_lamports` on-chain from `usd_cents`, `price_cents` and `cushion_bps`, and `accept_submission(payout_lamports)` rejects anything below the floor or above the escrow.
+The program is deliberately small and easy to audit: `create_bounty(bounty_id, reward, deadline)`, `submit_solution(solution_hash)`, `select_winner(winner_pubkey)`, `refund()`. Only the poster can select, only a wallet that submitted can win, the whole escrow is paid once, and the status flip plus the completion record make a double release impossible. The dollar quote is not trusted for custody; it is re-derived server-side when the bounty is posted and must equal the on-chain `reward` lamports exactly, with a sanity band against the live Coingecko rate.
 
 **Why Coingecko is core.** Every dollar figure in the product comes from the Coingecko API, server-side only:
 
-- `/simple/price?ids=solana&vs_currencies=usd&include_24hr_change=true` for the quote shown on the home page, Explore, the create form and the settlement screen;
-- `/coins/solana/market_chart?vs_currency=usd&days=7` for the daily closes used to size the cushion;
-- the same two endpoints power the server-side sanity checks that reject a poster's quote more than 40% away from the live rate, and a payout more than 5% away from the server's own re-quote.
+- `/simple/price?ids=solana&vs_currencies=usd&include_24hr_change=true` for the quote shown on the home page, Explore, the create form and the payout screen;
+- `/coins/solana/market_chart?vs_currency=usd&days=7` for the daily closes used to size the volatility buffer;
+- the same two endpoints power the server-side check that rejects a quote more than 40% away from the live rate.
 
 The exact required attribution, **“Powered by Coingecko”**, is rendered wherever price data appears and links to https://www.coingecko.com/en/api. The key is sent as a header, never in a URL, and never reaches the browser. If Coingecko is unreachable the UI says so plainly and never attaches the attribution to the fallback number.
 
-**Built for this hackathon (from 1 December).** Dollar Lock (program, quote math, cushion model), the dollar-first UI, the settle-and-refund flow, the public receipt, Coingecko integration and compliance, wallet sign-in, private submissions, and the mobile tab navigation with Explore, Post and Profile as real pages.
+**Built for this hackathon (from 1 December).** Dollar Lock (program, quote math, buffer model), the dollar-first UI, the fund-on-chain and one-winner payout flow, the public receipt, Coingecko integration and compliance, wallet sign-in, private submissions, and the mobile tab navigation with Explore, Post and Profile as real pages.
 
-**Try it in two minutes.** Open the app, browse the three funded demo bounties, open one and read the Dollar Lock line, then open **Verify** and paste the completed bounty ID `39TE2FCWVfopPc8cNwDH6wgpr4oKYKD2RtUGSiJgtf1E` to see a real devnet settlement: $10 promised, paid at the quoted rate, cushion returned.
+**Try it in two minutes.** Open the app, browse the three funded demo bounties, open one and read the Dollar Lock line, then open **Verify** and paste the completed bounty ID `__E2E_BOUNTY_ID__` to see a real devnet settlement: dollars quoted from Coingecko, the full escrow paid to one winner.
 
-**Honest limits.** Devnet only, test SOL, no real value, not audited. Settlement is re-priced by the app rather than an on-chain oracle (the devnet legacy Pyth feed was stale); the program enforces the floor and ceiling, the server enforces the live-rate band. Disputes are recorded but cannot move escrow yet. Details in `docs/IMPLEMENTATION_STATUS.md`.
+**Honest limits.** Devnet only, test SOL, no real value, not audited. The dollar quote is verified when the bounty is posted; after that the escrow is a fixed amount of SOL, so a sharp fall can leave the winner below the dollar target even with the buffer. The next step is an on-chain price feed with a settlement instruction. Disputes are recorded but cannot move escrow yet. Details in `docs/IMPLEMENTATION_STATUS.md`.
 
 ## Checklist before hitting submit
 

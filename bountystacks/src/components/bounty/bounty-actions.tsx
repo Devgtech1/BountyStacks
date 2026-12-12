@@ -5,7 +5,7 @@ import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { PublicKey } from '@solana/web3.js';
 import { useRouter } from 'next/navigation';
 import { sha256Bytes } from '@/lib/solana/hash';
-import { refundExpiredTaskInstruction, submitSolutionInstruction } from '@/lib/solana/instructions';
+import { refundBountyInstruction, submitSolutionInstruction } from '@/lib/solana/instructions';
 import { sendInstructions } from '@/lib/solana/send';
 
 export type BountyActionsData = {
@@ -30,6 +30,7 @@ export function BountyActions({ bounty }: { bounty: BountyActionsData }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [lastSignature, setLastSignature] = useState('');
   const [now, setNow] = useState(0);
 
   useEffect(() => {
@@ -48,6 +49,7 @@ export function BountyActions({ bounty }: { bounty: BountyActionsData }) {
     event.preventDefault();
     setError('');
     setMessage('');
+    setLastSignature('');
 
     if (!wallet.publicKey) {
       setError('Connect your wallet first.');
@@ -66,7 +68,7 @@ export function BountyActions({ bounty }: { bounty: BountyActionsData }) {
       const signature = await sendInstructions(connection, wallet, [
         submitSolutionInstruction({
           submitter: wallet.publicKey,
-          task,
+          bounty: task,
           solutionHash: await sha256Bytes(content),
         }),
       ]);
@@ -81,7 +83,8 @@ export function BountyActions({ bounty }: { bounty: BountyActionsData }) {
       if (!response.ok) throw new Error(data.error || 'Could not record the submission.');
 
       setContent('');
-      setMessage(`Submission confirmed on Solana: ${signature.slice(0, 12)}…`);
+      setMessage('Submission confirmed on Solana.');
+      setLastSignature(signature);
       router.refresh();
     } catch (submitError) {
       setError(describeError(submitError));
@@ -93,6 +96,7 @@ export function BountyActions({ bounty }: { bounty: BountyActionsData }) {
   async function reclaimEscrow() {
     setError('');
     setMessage('');
+    setLastSignature('');
 
     if (!wallet.publicKey) {
       setError('Connect your wallet first.');
@@ -104,7 +108,7 @@ export function BountyActions({ bounty }: { bounty: BountyActionsData }) {
     try {
       const task = new PublicKey(bounty.id);
       const signature = await sendInstructions(connection, wallet, [
-        refundExpiredTaskInstruction({ creator: wallet.publicKey, task }),
+        refundBountyInstruction({ creator: wallet.publicKey, bounty: task }),
       ]);
 
       const response = await fetch(`/api/bounties/${bounty.id}/refund`, {
@@ -116,7 +120,8 @@ export function BountyActions({ bounty }: { bounty: BountyActionsData }) {
 
       if (!response.ok) throw new Error(data.error || 'Could not record the refund.');
 
-      setMessage(`Escrow refunded on Solana: ${signature.slice(0, 12)}…`);
+      setMessage('Escrow refunded on Solana.');
+      setLastSignature(signature);
       router.refresh();
     } catch (refundError) {
       setError(describeError(refundError));
@@ -192,6 +197,18 @@ export function BountyActions({ bounty }: { bounty: BountyActionsData }) {
         <p role="status" className="text-sm rounded-xl p-4 mt-4" style={{ background: 'var(--green-soft)', color: 'var(--green)' }}>
           {message}
         </p>
+      )}
+
+      {lastSignature && (
+        <a
+          href={`https://explorer.solana.com/tx/${lastSignature}?cluster=devnet`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-2 inline-block text-xs font-semibold"
+          style={{ color: 'var(--green)' }}
+        >
+          View the transaction on Solana Explorer →
+        </a>
       )}
 
       {error && (

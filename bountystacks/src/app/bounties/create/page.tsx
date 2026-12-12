@@ -2,11 +2,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
-import { LockKeyhole, RefreshCw } from 'lucide-react';
-import { requirementsMessage, sha256Bytes } from '@/lib/solana/hash';
-import { MIN_REWARD_LAMPORTS, createTaskInstruction, taskPda } from '@/lib/solana/instructions';
+import { CheckCircle2, LockKeyhole, RefreshCw } from 'lucide-react';
+import { MIN_REWARD_LAMPORTS, bountyPda, createBountyInstruction } from '@/lib/solana/instructions';
 import { sendInstructions } from '@/lib/solana/send';
 import { quoteBounty } from '@/lib/pricing/quote';
 import { formatSol, formatUsd } from '@/lib/format';
@@ -31,7 +29,6 @@ function describeError(error: unknown): string {
 export default function CreateBounty() {
   const { connection } = useConnection();
   const wallet = useWallet();
-  const router = useRouter();
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
   const [category, setCategory] = useState<string>('CODING');
@@ -45,6 +42,7 @@ export default function CreateBounty() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [funded, setFunded] = useState<{ id: string; signature: string } | null>(null);
 
   async function loadPrice() {
     setRefreshing(true);
@@ -124,28 +122,25 @@ export default function CreateBounty() {
         throw new Error('Sign in with your wallet first using the button above.');
       }
 
-      const taskId = BigInt(Date.now());
-      const task = taskPda(wallet.publicKey, taskId);
+      const bountyId = BigInt(Date.now());
+      const bounty = bountyPda(wallet.publicKey, bountyId);
       const signature = await sendInstructions(connection, wallet, [
-        createTaskInstruction({
+        createBountyInstruction({
           creator: wallet.publicKey,
-          taskId,
-          requirementsHash: await sha256Bytes(requirementsMessage(description, criteriaList)),
+          bountyId,
           rewardLamports: quote.escrowLamports,
-          usdCents: quote.usdCents,
-          priceCents: quote.priceCents,
-          cushionBps: quote.cushionBps,
           deadline: BigInt(Math.floor(deadlineDate.getTime() / 1000)),
         }),
       ]);
 
-      setMessage('Dollar Lock funded on Solana. Saving your bounty…');
+      setMessage('Escrow funded on Solana. Saving your bounty…');
 
       const response = await fetch('/api/bounties', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          id: task.toBase58(),
+          id: bounty.toBase58(),
+          bountyId: bountyId.toString(),
           title,
           summary,
           description,
@@ -163,8 +158,8 @@ export default function CreateBounty() {
 
       if (!response.ok) throw new Error(data.error || 'Could not save the bounty.');
 
-      router.push(`/bounties/${task.toBase58()}`);
-      router.refresh();
+      setMessage('');
+      setFunded({ id: bounty.toBase58(), signature });
     } catch (submitError) {
       setError(describeError(submitError));
     } finally {
@@ -180,8 +175,8 @@ export default function CreateBounty() {
         </p>
         <h1 className="mt-2 text-3xl font-extrabold">Post a bounty</h1>
         <p className="muted mt-2">
-          Name a dollar reward. We lock it in crypto with a volatility cushion, so the worker gets the dollars you
-          promised.
+          Name a dollar reward. We convert it at the live Coingecko rate and lock the SOL on-chain, with a small
+          volatility buffer so a price swing cannot shortchange the worker.
         </p>
       </div>
 
@@ -199,6 +194,44 @@ export default function CreateBounty() {
         </div>
       )}
 
+      {funded ? (
+        <div className="card p-7 md:p-9" role="status">
+          <div className="flex items-center gap-3">
+            <CheckCircle2 size={26} style={{ color: 'var(--green)' }} />
+            <h2 className="text-2xl font-extrabold">Funded on-chain</h2>
+          </div>
+          <p className="muted mt-3 text-sm leading-6">
+            Your escrow is live on Solana devnet. The winner receives the full escrow the moment you pick them.
+          </p>
+          <div className="mt-5 rounded-xl border p-4 text-sm" style={{ borderColor: 'var(--line)' }}>
+            <div className="flex justify-between gap-3">
+              <span className="muted">Locked</span>
+              <strong>{quote ? `${formatSol(Number(quote.escrowLamports) / 1e9)} SOL` : '—'}</strong>
+            </div>
+            <div className="flex justify-between gap-3 mt-2">
+              <span className="muted">Bounty</span>
+              <span className="font-semibold break-all">{title}</span>
+            </div>
+          </div>
+          <a
+            href={`https://explorer.solana.com/tx/${funded.signature}?cluster=devnet`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-4 inline-block text-xs font-semibold break-all"
+            style={{ color: 'var(--green)' }}
+          >
+            View the funding transaction on Solana Explorer →
+          </a>
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+            <Link href={`/bounties/${funded.id}`} className="btn btn-primary">
+              View your bounty
+            </Link>
+            <Link href="/bounties" className="btn btn-secondary">
+              Back to explore
+            </Link>
+          </div>
+        </div>
+      ) : (
       <div className="grid lg:grid-cols-[1.7fr_1fr] gap-6">
         <form className="card p-6 md:p-8 space-y-5" onSubmit={submit}>
           <label className="block text-sm font-semibold">
@@ -288,7 +321,7 @@ export default function CreateBounty() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="flex items-center gap-2 text-sm font-semibold">
                 <LockKeyhole size={15} style={{ color: 'var(--green)' }} />
-                Dollar Lock reward
+                Dollar-priced escrow
               </span>
               <button
                 type="button"
@@ -302,7 +335,7 @@ export default function CreateBounty() {
             </div>
 
             <label className="mt-3 block text-sm font-semibold">
-              Worker gets (USD)
+              Reward (USD)
               <div className="relative mt-2">
                 <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold" style={{ color: 'var(--muted)' }}>
                   $
@@ -345,15 +378,17 @@ export default function CreateBounty() {
             {quote && (
               <div className="mt-4 space-y-2 border-t pt-4 text-sm" style={{ borderColor: 'var(--line)' }}>
                 <div className="flex justify-between gap-3">
-                  <span className="muted">Worker receives</span>
+                  <span className="muted">Dollar amount · locked</span>
                   <strong>{formatUsd(quote.usdCents / 100, 2)}</strong>
                 </div>
                 <div className="flex justify-between gap-3">
-                  <span className="muted">Volatility cushion ({(quote.cushionBps / 100).toFixed(0)}%)</span>
+                  <span className="muted">
+                    Buffer inside the escrow ({(quote.cushionBps / 100).toFixed(0)}%)
+                  </span>
                   <strong>{formatSol(Number(quote.cushionLamports) / 1e9)} SOL</strong>
                 </div>
                 <div className="flex justify-between gap-3">
-                  <span className="muted">You lock now</span>
+                  <span className="muted">Winner receives · full escrow</span>
                   <strong>{formatSol(Number(quote.escrowLamports) / 1e9)} SOL</strong>
                 </div>
               </div>
@@ -401,10 +436,10 @@ export default function CreateBounty() {
               </p>
             </li>
             <li>
-              <b>3. The cushion comes back.</b>
+              <b>3. The winner gets all of it.</b>
               <p className="muted mt-1">
-                When you accept the work, the worker gets the dollar amount at the live rate. Whatever cushion is left
-                returns to you.
+                Pick a winner and the full escrow leaves the program in one transaction. The buffer is paid with the
+                reward, so a price move does not come out of the worker&rsquo;s pocket.
               </p>
             </li>
           </ol>
@@ -418,6 +453,7 @@ export default function CreateBounty() {
           </Link>
         </aside>
       </div>
+      )}
     </div>
   );
 }

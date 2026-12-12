@@ -1,8 +1,8 @@
 # BountyStacks
 
-**Do a thing. Get paid.** BountyStacks is a Solana bounty board where the reward is written in **dollars**, not in a moving crypto number. A poster names a dollar amount and locks escrow; a worker does the job; the creator accepts one submission and the program pays the worker the dollars that were promised, refunding whatever cushion was not needed.
+**Do a thing. Get paid.** BountyStacks is a Solana bounty board where the reward is written in **dollars**, not in a moving crypto number. A poster names a dollar amount, the app quotes SOL at the live Coingecko rate and locks that escrow on-chain, a worker does the job, and the poster pays one winner the entire escrow in a single transaction.
 
-> **Status:** live on Solana **devnet** at https://bountystacks.vercel.app. Program `5n4acPr6EXFp1USWDxAtk3Fqiex9tsLa7yTK8wjHz4yg`. It is **not audited**, targets devnet only, and must not be used with real-value SOL.
+> **Status:** live on Solana **devnet** at https://bountystacks.vercel.app. Program `AyTttQPFM1zaidAF3zMjSAgegrgScLVgr1azxfAoqFgH`. It is **not audited**, targets devnet only, and must not be used with real-value SOL.
 
 ### On a phone
 
@@ -12,35 +12,33 @@
 
 Crypto prices move. A bounty posted as “1 SOL” can lose a third of its value before the work is delivered. Dollar Lock fixes that:
 
-1. **The poster promises dollars.** They enter `$25`. The app quotes SOL/USD from Coingecko and derives the worker's SOL share from that exact quote.
-2. **The escrow is sized from volatility.** The app measures seven-day SOL volatility, converts it to a cushion (clamped to 6–20%), and locks `worker share + cushion`.
-3. **Settlement re-prices the promise.** When the creator accepts, the worker receives the dollar amount at the live rate, clamped between an on-chain floor and the escrow balance.
-4. **The leftover cushion goes back.** The cushion is a deposit, not a fee. Unused cushion returns to the poster in the same transaction.
+1. **The poster promises dollars.** They enter `$25`. The app quotes SOL/USD from Coingecko and converts the dollars into the exact lamport escrow.
+2. **The escrow is sized from volatility.** The app measures seven-day SOL volatility and marks a slice of the escrow (clamped to 6–20%) as the price buffer. That slice is what keeps the payout near the dollar target if SOL falls before the work is paid.
+3. **The winner is paid in full.** The poster picks one submission; the program pays that wallet the whole escrow in one transaction. Nothing is split and nothing stays locked.
+4. **Unclaimed escrow goes back.** If the deadline passes and nobody submitted, the poster reclaims the full escrow.
 
-Everything that decides how many lamports move is integer arithmetic on the same numbers the program sees. No float ever decides a payout.
+Everything that decides how many lamports move is integer arithmetic on the same numbers the program sees. No float ever decides a payout. The winner receives the full escrow, so the price buffer is part of the reward rather than a fee.
 
 ### The on-chain guarantee
 
-`create_task` stores `usd_cents`, `price_cents` and `cushion_bps`, and **derives** `worker_lamports` from them on-chain. The poster must escrow at least `worker_lamports × (10000 + cushion_bps) / 10000`.
+The program is deliberately small. Four instructions, one escrow account per bounty, one completion record:
 
-`accept_submission(payout_lamports)` requires:
+| Instruction | What it enforces |
+| --- | --- |
+| `create_bounty(bounty_id, reward, deadline)` | Future deadline, minimum reward, and a transfer of exactly `reward` lamports into the bounty's PDA. |
+| `submit_solution(solution_hash)` | Only while open and before the deadline; the poster cannot submit to their own bounty; increments the on-chain submission count. |
+| `select_winner(winner_pubkey)` | Only the poster signs, only while open, only for a wallet with a recorded submission, and never the poster. Pays the **entire** escrow, writes a `CompletionRecord`, and flips the status to `Completed`, so the same escrow cannot be released twice. |
+| `refund()` | Only the poster signs, only after the deadline, and only while the bounty is open with zero submissions. Returns the escrow. |
 
-```text
-floor = worker_lamports × 10000 / (10000 + cushion_bps)
-floor ≤ payout_lamports ≤ available escrow
-```
-
-It pays the winner, refunds `available − payout` to the creator, and writes a `CompletionRecord` containing the dollar amount, quoted rate, cushion, payout and refund. A poster cannot accept work and then drain the escrow with a one-lamport payout, and cannot pay more than is locked.
-
-Because settlement is re-priced by the app (not by an on-chain oracle), the trust model is explicit: the program enforces the floor and ceiling, and the server independently re-prices at acceptance and rejects a payout more than 5% away from its own Coingecko quote. See “Known limitations”.
+The dollar reward, the SOL quote and the volatility buffer are stored off-chain because the program must not trust them for custody. They are checked when the bounty is posted: the API re-derives the escrow from `usdCents`, `priceCents` and `cushionBps`, requires it to equal the on-chain `reward` lamports exactly, and rejects a quote more than 40% away from the server's own Coingecko price. The bounty page shows the dollar reward and links to the escrow account so anyone can compare the listing with the chain.
 
 ## Product rules
 
-- Open competition: multiple contributors may submit; one winner receives the reward.
+- Open competition: multiple contributors may submit; one winner receives the full escrow.
 - Submission privacy: the contributor sees their own submission; the creator sees submissions for their own bounty; other users see only the count.
 - Private submission content is stored off-chain. Only SHA-256 hashes and public transaction facts belong on-chain.
-- The program prevents the creator from submitting to their own task and prevents accepting a task twice.
-- The expiry-refund instruction rejects refunds if any on-chain submission exists. Such funds remain locked pending a reviewed dispute path.
+- The program prevents the creator from submitting to their own bounty, prevents selecting a winner who never submitted, and prevents paying the same bounty twice.
+- The refund instruction rejects refunds if any on-chain submission exists. Such funds remain locked pending a reviewed dispute path.
 - Minimum escrow is **0.05 SOL** as a spam guard; the advertised reward is always the dollar amount.
 
 ## Stack
@@ -109,8 +107,8 @@ The program is deployed and upgradeable on devnet:
 
 | Item | Value |
 | --- | --- |
-| Program ID | `5n4acPr6EXFp1USWDxAtk3Fqiex9tsLa7yTK8wjHz4yg` |
-| ProgramData | `DtarwshXPZ8DGMNdBJ9LXgNmHCXLLjGUZTUJEypoWxDf` |
+| Program ID | `AyTttQPFM1zaidAF3zMjSAgegrgScLVgr1azxfAoqFgH` |
+| ProgramData | `5SZ2r6XjEcPmtPY7KS4GR9jHrk4L4T5zqTkYbUutBVuC` |
 | Cluster | devnet |
 
 Build and deploy:
@@ -168,7 +166,7 @@ The full money path is also verified against deployed devnet by
 - The public Solana ledger is not private. Never put submission URLs, notes, or contents in program accounts or transaction logs.
 - A hash proves integrity, not confidentiality. Keep content off-chain and enforce access control server-side.
 - Every write API verifies the corresponding on-chain transaction, signer and PDA before touching the database.
-- Payouts are re-priced server-side at acceptance and rejected if they drift more than 5% from the server's own Coingecko quote.
+- At posting time the API re-derives the escrow from the dollar quote and requires it to equal the on-chain reward; a quote more than 40% away from the live Coingecko price is rejected.
 - Every response carries a Content-Security-Policy that allows only self-hosted scripts and styles (plus the wallet modal's font), a `connect-src` limited to our own API, the devnet RPC, Coingecko and the wallet's own loopback socket (`ws://localhost:*`, the Mobile Wallet Adapter's local association), a `frame-src` limited to our own pages and Solflare's connector, `nosniff`, a strict referrer policy and a restrictive Permissions-Policy. `X-Powered-By` is off. See `next.config.ts`.
 - The Solflare exception exists because its adapter has no extension-free alternative: without the browser extension it shows a full-screen `connect.solflare.com` iframe ("Get Extension / Use Web Wallet"). Denying that frame left Chrome's "content is blocked" page covering the app, which is what a user saw after picking Solflare on both a laptop and a phone. Only `solflare.com` and its subdomains may frame; the adapter is also given `network: Devnet` so the connector does not default to mainnet-beta.
 - Framing is **not** blocked, and that is deliberate. `frame-ancestors 'none'` plus `X-Frame-Options: DENY` made the app unrenderable in wallet and in-app browsers, which is how most phones reach the site. `frame-ancestors *` is not a substitute either: a wildcard does not match an opaque origin. Every action that matters needs a wallet signature the user approves in their own wallet, which a frame cannot forge.
@@ -188,7 +186,7 @@ Live SOL/USD and the volatility-sized buffer come from the Coingecko API through
 
 ## Known limitations
 
-- **No on-chain price oracle.** Settlement uses a creator-signed payout bounded by the on-chain floor and escrow. The server re-prices and rejects drift, but a determined poster could still settle at the floor during a large SOL rally. A Pyth/Switchboard feed is the next step; the devnet legacy Pyth SOL/USD feed was stale when this was built.
+- **No on-chain price oracle.** The dollar quote is checked when the bounty is posted; after that the escrow is a fixed amount of SOL. If SOL falls sharply before payout, the winner's escrow is worth less than the dollar target (the volatility buffer inside the escrow softens the drop). A Pyth/Switchboard feed is the next step; the devnet legacy Pyth SOL/USD feed was stale when this was built.
 - **No on-chain disputes.** A dispute opens an off-chain record that a person reviews. Escrow with existing submissions cannot be refunded through the expiry path.
 - **No platform fee.** Posting and getting paid are free apart from the Solana network fee.
 - **Devnet only, not audited.**
@@ -197,8 +195,8 @@ Live SOL/USD and the volatility-sized buffer come from the Coingecko API through
 
 BountyStacks is entered in the **Consumer Apps** track (build window 1–15 December 2026).
 
-The new feature is **Dollar Lock**: a bounty is posted in dollars, the escrow is sized from live SOL/USD volatility, the worker is paid the dollar amount they agreed to, and any unused buffer returns to the poster.
+The new feature is **Dollar Lock**: a bounty is posted in dollars, the escrow is converted at the live SOL/USD rate with a volatility buffer inside it, one winner is paid the full escrow, and the public completion record shows the dollar reward and the payout together.
 
-- **Coingecko's role:** SOL/USD spot and seven-day history power the quote, the cushion and the settlement re-price. The product cannot function without that data.
-- **Solana's role:** escrow, the dollar promise, the payout floor and the refund all settle in one devnet transaction, with a public completion receipt.
+- **Coingecko's role:** SOL/USD spot and seven-day history power the quote, the volatility buffer and every dollar figure in the product. The product cannot function without that data.
+- **Solana's role:** escrow, the one-winner payout and the refund all settle in one devnet transaction, with a public completion receipt.
 - **Why it fits the long tail:** small tasks in emerging markets are priced in local dollars, not in SOL. Dollar-denominated bounties make a $5–$50 job understandable to someone who has never held crypto.
