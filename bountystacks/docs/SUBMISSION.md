@@ -70,7 +70,7 @@ The exact required attribution, **“Powered by Coingecko API”**, is rendered 
 | Live app or demo link | https://bountystacks.vercel.app |
 | Public GitHub repo | https://github.com/Devgtech1/BountyStacks (public) |
 | Demo video, up to 3 minutes, viewable by anyone with the link | **Outstanding** — record from `docs/DEMO_SCRIPT.md`, then paste the link above. |
-| README with setup steps and `.env.example` | README → **Local setup**, **Anchor program**; `.env.example` committed. |
+| README with setup steps and `.env.example` | Root `README.md` plus `bountystacks/README.md` → **Local setup**; `bountystacks/.env.example` committed. |
 | README "How Coingecko API is used" | README → **How the Coingecko API is used (and attributed)**. |
 | README "How Solana is used" | README → **How Solana is used**. |
 | README: two to four screenshots or GIFs | `docs/screenshots/` — landing, phone layout, funded bounty, verify receipt. |
