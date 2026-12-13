@@ -8,6 +8,15 @@
 
 **Connect wallet** behaves like authorizing an app, not like moving into it. On Android the button goes straight to the wallet: the app opens on its own approval screen, the user approves, and the browser returns to the same tab - nothing is typed, no page is lost, and no wallet browser is opened. The first time, the browser asks once to allow this site to reach apps on this device; that grant is what lets the page talk to the wallet over loopback, and it is remembered. When a wallet is already present in the page (a wallet's own in-app browser), the normal picker is used and approval happens in place. Only a phone with no wallet adapter at all - iOS Safari, for one - falls back to a hand-off list (Phantom, Solflare), because there the wallet is reached by opening this page inside it; those links open in a **new tab** so this one survives. Below 760px the whole navigation is a four-tab bar - Home, Explore, Post, Profile - and each tab is its own page.
 
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Landing page](docs/screenshots/landing.jpg) | ![Phone home and explore](docs/screenshots/mobile.jpg) |
+| The landing page: the pitch, a live funded bounty and **Powered by Coingecko** next to every dollar figure. | The phone layout below 760px: four tabs (Home, Explore, Post, Profile) and a dollar price on every card. |
+| ![Bounty page](docs/screenshots/bounty.jpg) | ![Verify receipt](docs/screenshots/verify.jpg) |
+| A funded devnet bounty: the dollar reward, the locked SOL, the price buffer and the escrow account on Solana Explorer. | The public receipt of a completed bounty: $10 promised, the full escrow paid to one winner, the quoted rate and the settlement transaction. |
+
 ## What Dollar Lock does
 
 Crypto prices move. A bounty posted as “1 SOL” can lose a third of its value before the work is delivered. Dollar Lock fixes that:
@@ -101,6 +110,17 @@ Generate secrets (PowerShell):
 # Encryption key: node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 ```
 
+## How Solana is used
+
+Solana is not a wallet badge on top of a web form: it is where the money lives.
+
+- **An Anchor program holds the escrow.** Four instructions (`create_bounty`, `submit_solution`, `select_winner`, `refund`) own one PDA escrow account per bounty. A poster's reward leaves their wallet and sits in that account until the program releases it - the app cannot move it, because the program only pays the recorded creator, the recorded winner, or the creator after an empty deadline.
+- **One winner is paid in full.** `select_winner` pays the entire escrow balance (less the account's rent reserve) in a single devnet transaction, writes a `CompletionRecord` PDA and flips the bounty to `Completed`, so the same escrow cannot be released twice.
+- **Devnet only.** Program `AyTttQPFM1zaidAF3zMjSAgegrgScLVgr1azxfAoqFgH`; every transaction the UI sends is an ordinary wallet approval, one per action.
+- **Public receipts.** `/verify` reads the on-chain completion record and the settlement transaction, so a completed payout is checkable without trusting the site.
+
+The program source, the test suite and the deployment record are described in **Anchor program** below.
+
 ## Anchor program
 
 The program is deployed and upgradeable on devnet:
@@ -173,13 +193,16 @@ The full money path is also verified against deployed devnet by
 - Unexpected errors are mapped to a short user-facing message; raw infrastructure errors are logged, never returned.
 - Have the program reviewed and tested before mainnet use. This repository targets Devnet only.
 
-## Price data and Coingecko attribution
+## How the Coingecko API is used (and attributed)
 
-Live SOL/USD and the volatility-sized buffer come from the Coingecko API through `src/lib/pricing/sol.ts`.
+Live SOL/USD and the volatility-sized buffer come from the Coingecko API through `src/lib/pricing/sol.ts`:
 
+- `GET /simple/price?ids=solana&vs_currencies=usd&include_24hr_change=true` supplies the spot rate behind every dollar figure: the quote a poster sees, the escrow the API re-derives, and the dollars shown on a bounty, a card and a receipt. Cached 60 seconds.
+- `GET /coins/solana/market_chart?vs_currency=usd&days=7` supplies the 7-day history used to measure volatility and size the price buffer that sits inside the escrow. Cached 30 minutes.
+- The product cannot function without this data. Remove the feed and there is no dollar quote, no buffer and no escrow amount to lock; the app would fall back to a labelled indicative rate with no Coingecko attribution.
 - Requests run **server-side only**. `COINGECKO_API_KEY` travels as the `x-cg-demo-api-key` header, never in a URL, a client bundle or a log line, and `/api/price` returns numbers only.
 - If the feed fails, the response says `source: "fallback"` and the UI labels the number as indicative. A fallback price is **never** attributed to Coingecko.
-- Attribution follows the Coingecko API Terms (clause 4.3) and the attribution guide: the exact phrase **“Powered by Coingecko”**, at 11px, hyperlinked to `https://www.coingecko.com/en/api`, next to any live price display. It is implemented once in `src/components/coingecko/attribution.tsx`.
+- Attribution follows the Coingecko API Terms (clause 4.3) and the attribution guide's exact wording, **“Powered by Coingecko API”**, at 11px, hyperlinked to `https://www.coingecko.com/en/api/`, next to any live price display. It is implemented once in `src/components/coingecko/attribution.tsx`.
 - We do not sell, rent or redistribute API access, and we do not use the Coingecko name or logo to suggest endorsement. The user-facing terms and privacy policy are at `/terms` and `/privacy`.
 - Responses are cached server-side for 60 seconds (`revalidate = 60`); the 7-day chart is cached for 30 minutes. Both are well inside the 24-hour ceiling in the API Terms.
 - The app uses the free Demo plan. If this project starts charging money, move to a paid plan that permits commercial use before launch.
@@ -194,6 +217,17 @@ Live SOL/USD and the volatility-sized buffer come from the Coingecko API through
 ## Coingecko × Superteam Long Tail entry
 
 BountyStacks is entered in the **Consumer Apps** track (build window 1–15 December 2026).
+
+### What was built from 1 December 2026
+
+The repository existed before the hackathon, so only the following is new work, started on 1 December and shipped inside the window. Everything else is the earlier bounty board it builds on.
+
+- **Dollar Lock as a product concept:** the reward is a dollar amount; the app quotes SOL/USD, sizes the escrow from seven-day volatility and puts the price buffer inside the escrow rather than on top of it. Before 1 December the board priced rewards in SOL.
+- **A new Anchor program:** four instructions (`create_bounty`, `submit_solution`, `select_winner`, `refund`), one escrow PDA and one completion record per bounty, full-escrow payout, no double release, poster-only selection, refund only after an empty deadline. Deployed to devnet at `AyTttQPFM1zaidAF3zMjSAgegrgScLVgr1azxfAoqFgH`; a 12-case Anchor suite runs in CI.
+- **The Coingecko pricing layer:** `src/lib/pricing/` (spot quote, seven-day history, volatility clamp, quote/escrow math), `GET /api/price`, server-side caching, key handling, and the attribution component.
+- **The public receipt:** `select_winner` writes a `CompletionRecord`; `/verify` reads it back from the chain, and `/api/verify/[bountyId]` serves the same facts as JSON.
+- **The consumer experience:** the landing page, Explore cards priced in dollars, the Post flow with a live quote and "Funded on-chain" confirmation, the review and payout screens, the four-tab phone layout, and the one-tap mobile wallet connection.
+- **Verification on the write path:** the posting API re-derives the escrow from the stored quote and rejects a quote more than 40% off the live rate; the accept API verifies the settlement transaction before recording a completion.
 
 The new feature is **Dollar Lock**: a bounty is posted in dollars, the escrow is converted at the live SOL/USD rate with a volatility buffer inside it, one winner is paid the full escrow, and the public completion record shows the dollar reward and the payout together.
 

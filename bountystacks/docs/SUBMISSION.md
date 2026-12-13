@@ -43,7 +43,7 @@ The program is deliberately small and easy to audit: `create_bounty(bounty_id, r
 - `/coins/solana/market_chart?vs_currency=usd&days=7` for the daily closes used to size the volatility buffer;
 - the same two endpoints power the server-side check that rejects a quote more than 40% away from the live rate.
 
-The exact required attribution, **“Powered by Coingecko”**, is rendered wherever price data appears and links to https://www.coingecko.com/en/api. The key is sent as a header, never in a URL, and never reaches the browser. If Coingecko is unreachable the UI says so plainly and never attaches the attribution to the fallback number.
+The exact required attribution, **“Powered by Coingecko API”**, is rendered wherever price data appears and links to https://www.coingecko.com/en/api/. The key is sent as a header, never in a URL, and never reaches the browser. If Coingecko is unreachable the UI says so plainly and never attaches the attribution to the fallback number.
 
 **Built for this hackathon (from 1 December).** Dollar Lock (program, quote math, buffer model), the dollar-first UI, the fund-on-chain and one-winner payout flow, the public receipt, Coingecko integration and compliance, wallet sign-in, private submissions, and the mobile tab navigation with Explore, Post and Profile as real pages.
 
@@ -57,3 +57,24 @@ The exact required attribution, **“Powered by Coingecko”**, is rendered wher
 - [ ] `COINGECKO_API_KEY` added to Vercel Production (optional; the public tier works).
 - [ ] The three demo bounties are still open: https://bountystacks.vercel.app/bounties
 - [ ] The Verify receipt above loads.
+
+## Rule-by-rule check against the listing
+
+| Listing requirement | Where it is satisfied |
+| --- | --- |
+| Built during the hackathon; existing project only with a new, clearly separate feature from 1 Dec, described in the README | Dollar Lock is the new feature. README → **What was built from 1 December 2026**. |
+| One project, one track | Entered in **Consumer Apps** only. |
+| Coingecko API data is a core part of the product | Spot quote and 7-day history drive the escrow, the buffer and every dollar figure. README → **How the Coingecko API is used**. |
+| Uses Solana (wallet, transaction, program) | Anchor escrow program on devnet, wallet-signed transactions, public completion record. README → **How Solana is used**. |
+| Never commit API keys; no fabricated results | `.env` is git-ignored and never appears in `git log --all`; `.env.example` holds placeholders only; no key in any tracked file. Every dollar figure and receipt is read from live data or the chain. |
+| Live app or demo link | https://bountystacks.vercel.app |
+| Public GitHub repo | https://github.com/Devgtech1/BountyStacks (public) |
+| Demo video, up to 3 minutes, viewable by anyone with the link | **Outstanding** — record from `docs/DEMO_SCRIPT.md`, then paste the link above. |
+| README with setup steps and `.env.example` | README → **Local setup**, **Anchor program**; `.env.example` committed. |
+| README "How Coingecko API is used" | README → **How the Coingecko API is used (and attributed)**. |
+| README "How Solana is used" | README → **How Solana is used**. |
+| README: two to four screenshots or GIFs | `docs/screenshots/` — landing, phone layout, funded bounty, verify receipt. |
+| README: what was built from 1 Dec onwards | README → **What was built from 1 December 2026**. |
+| Coingecko data attributed wherever shown | `src/components/coingecko/attribution.tsx`, exact guide wording, linked, never on fallback data. |
+| Not a slide deck / mock-up / template reskin | A working devnet app with a deployed program, a real settlement and a public receipt. |
+| Judges can run it from the README | Setup steps, devnet program ID, `anchor test`, and `npx tsx scripts/e2e.ts`. |
