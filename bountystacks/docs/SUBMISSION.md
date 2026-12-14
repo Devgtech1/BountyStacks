@@ -21,7 +21,7 @@ A bounty board where the reward is written in dollars and protected against SOL'
 | Live app | https://bountystacks.vercel.app |
 | Source | https://github.com/Devgtech1/BountyStacks |
 | Program (devnet) | https://explorer.solana.com/address/AyTttQPFM1zaidAF3zMjSAgegrgScLVgr1azxfAoqFgH?cluster=devnet |
-| Demo video | _add the recorded link before submitting_ |
+| Demo video | file ready at `docs/demo/demo-video.mp4` (1080p, 1:49) — upload as **Unlisted** and paste the link here |
 
 ## Full description
 
@@ -69,7 +69,7 @@ The exact required attribution, **“Powered by Coingecko API”**, is rendered 
 | Never commit API keys; no fabricated results | `.env` is git-ignored and never appears in `git log --all`; `.env.example` holds placeholders only; no key in any tracked file. Every dollar figure and receipt is read from live data or the chain. |
 | Live app or demo link | https://bountystacks.vercel.app |
 | Public GitHub repo | https://github.com/Devgtech1/BountyStacks (public) |
-| Demo video, up to 3 minutes, viewable by anyone with the link | **Outstanding** — record from `docs/DEMO_SCRIPT.md`, then paste the link above. |
+| Demo video, up to 3 minutes, viewable by anyone with the link | `docs/demo/demo-video.mp4` — 1:49, silent-capture footage of the real app plus AI narration, showing desktop and phone layouts; upload unlisted and paste the link above. |
 | README with setup steps and `.env.example` | Root `README.md` plus `bountystacks/README.md` → **Local setup**; `bountystacks/.env.example` committed. |
 | README "How Coingecko API is used" | README → **How the Coingecko API is used (and attributed)**. |
 | README "How Solana is used" | README → **How Solana is used**. |

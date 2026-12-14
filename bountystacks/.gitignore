@@ -11,3 +11,7 @@ target
 *.tsbuildinfo
 .devnet
 .vercel
+
+# demo pipeline byproducts (the finished cut is tracked)
+docs/demo/raw/
+tools/
