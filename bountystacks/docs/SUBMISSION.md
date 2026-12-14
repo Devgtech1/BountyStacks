@@ -21,7 +21,7 @@ A bounty board where the reward is written in dollars and protected against SOL'
 | Live app | https://bountystacks.vercel.app |
 | Source | https://github.com/Devgtech1/BountyStacks |
 | Program (devnet) | https://explorer.solana.com/address/AyTttQPFM1zaidAF3zMjSAgegrgScLVgr1azxfAoqFgH?cluster=devnet |
-| Demo video | file ready at `docs/demo/demo-video.mp4` (1080p, 1:49) — upload as **Unlisted** and paste the link here |
+| Demo video | file ready at `docs/demo/demo-video.mp4` (1080p, 1:50, narrated, with a music bed) — upload as **Unlisted** and paste the link here |
 
 ## Full description
 

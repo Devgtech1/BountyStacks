@@ -1,17 +1,26 @@
-# BountyStacks hackathon demo — target length 2:30
+# BountyStacks hackathon demo - delivered cut, 1:50
 
-**Important:** Record this only after the deployed devnet flow has been tested end-to-end. Keep a small `Devnet demo — test SOL has no real value` label visible. Do not use fabricated transaction confirmations.
+The video is generated, not hand-edited: `npm run demo:capture` records the real
+app with Playwright, `npm run demo:voice` narrates it, and `npm run demo:build`
+sizes every shot to its narration and mixes the bed. Output:
+`docs/demo/demo-video.mp4`.
 
-| Time | Screen/action | Voiceover / on-screen text |
+| Time | Screen/action | Voiceover |
 |---|---|---|
-| 0:00–0:12 | Landing page; show “Good work deserves real pay”, the dollar reward examples and the theme toggle. | “BountyStacks is a bounty board where the reward is written in dollars, not in a moving crypto number.” |
-| 0:12–0:35 | Open **Post**, type `$10`, show the live SOL rate, the volatility buffer and the escrow. Point at “Powered by Coingecko API”. | “A poster names a dollar amount. Coingecko quotes SOL/USD, we measure seven-day volatility, and the app locks that dollar value in SOL with a volatility buffer inside it.” |
-| 0:35–0:55 | Connect Phantom, sign in, publish; show the **Funded on-chain** panel and the Explorer link. | “The escrow is funded by the Solana program in one approval. The bounty is open, and the worker can see exactly what is locked.” |
-| 0:55–1:20 | Switch to a second wallet; open the bounty; submit a solution. | “Anyone can compete. Submission contents stay private: only the contributor and the creator can read them.” |
-| 1:20–1:50 | Return to the creator wallet; open review; tick the criteria; show the full escrow payout and its live dollar value, then accept. | “One winner, paid in full. The program checks that the signer is the poster and that the winner actually submitted, then pays the whole escrow in one transaction.” |
-| 1:50–2:10 | Show the confirmed payout and the completion receipt. | “The worker is paid the whole escrow, in one Solana transaction, with a public receipt.” |
-| 2:10–2:25 | Open **Verify**; show the receipt: dollar reward, full escrow paid, quoted rate, Explorer link. | “Anyone can verify the promise, the payout, and the rate it was quoted at.” |
-| 2:25–2:30 | Brand close. | “BountyStacks. Do a thing. Get paid.” |
+| 0:00 | Title card: "Do a thing. Get paid." | "A bounty paid in crypto can lose a third of its value before the work is even paid for. BountyStacks fixes that by pricing the reward in dollars." |
+| 0:09 | Landing: hero, $500 example panel, dollar-lock cards | "Post a bounty in dollars. Coingecko prices one Solana coin right now, and that quote decides exactly how much is locked on chain. A buffer inside the escrow keeps the payout steady if the price dips." |
+| 0:29 | Explore: three funded devnet bounties | "Every bounty here is already funded. Three are open right now, at fifteen, ten and eight dollars." |
+| 0:38 | $15 bounty: criteria, Dollar Lock line, escrow link | "This one is real: fifteen dollars, locked on devnet at the rate quoted when it was posted. One winner receives the whole escrow." |
+| 0:49 | Phone: real tab navigation at 430px, 2x | "The same app on a phone, with Home, Explore, Post and Profile as real tabs. The dollar price, the live rate and the full escrow are all visible before you connect a wallet." |
+| 1:04 | Post page: typing the brief and criteria | "Writing the brief is the whole spec: what you want, and the criteria you will judge it by. The quote updates as you set the reward, and the buffer is shown before anything is signed." |
+| 1:22 | Post page: $10 reward, live rate, buffer, full escrow | "Name a dollar amount. The quote updates live, and the buffer and the full escrow are shown before you sign. One approval funds it on chain." |
+| 1:33 | Verify: receipt of the real devnet settlement | "A Solana program holds the escrow, not us. When the work is accepted, one instruction releases the entire escrow to the winner and writes a receipt anyone can check on chain." |
+| 1:44 | Outro: URL, devnet disclaimer, attribution | "BountyStacks. Do a thing. Get paid." |
+
+The two wallet approvals are the only beats not in the cut: they need the phone's
+owner to tap the wallet popup. To include them, record Connect -> Publish ->
+Accept, save it as `docs/demo/raw/approval.mp4`, and re-run `npm run demo:build`.
+
 
 ## Recording checklist
 

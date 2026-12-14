@@ -40,7 +40,9 @@ const VOICE = path.join(RAW, 'voice');
 const SEG = path.join(RAW, 'segments');
 const OUT = path.join(ROOT, 'demo-video.mp4');
 
-const VOICE_NAME = 'en-US-AndrewNeural';
+const VOICE_NAME = 'en-US-AvaNeural';
+/** Slightly slower than default: calmer, less newsreader. */
+const VOICE_RATE = '-5%';
 const FORCE_VOICE = process.argv.includes('--voice');
 const VOICE_ONLY = process.argv.includes('--voice-only');
 /** `--only phone,verify` re-encodes just those segments and reuses the rest. */
@@ -93,7 +95,7 @@ const SEGMENTS: Segment[] = [
     kind: 'desktop',
     source: [0, 19.2],
     narration:
-      'Post a bounty in dollars. The money is locked before anyone starts, and it is paid the moment you approve. Coingecko quotes the live rate, and a buffer inside the escrow keeps the payout steady when the price dips.',
+      'Post a bounty in dollars. Coingecko prices one Solana coin right now, and that quote decides exactly how much is locked on chain before anyone starts. A buffer inside the escrow keeps the payout steady if the price dips.',
   },
   {
     id: 'explore',
@@ -143,7 +145,7 @@ const SEGMENTS: Segment[] = [
     kind: 'desktop',
     source: [50.5, 60.9],
     narration:
-      'When the work is accepted, the program pays the entire escrow in one transaction and writes a public receipt anyone can check.',
+      'A Solana program holds the escrow, not us. When the work is accepted, one instruction releases the entire escrow to the winner and writes a receipt anyone can check on chain.',
   },
   {
     id: 'outro',
@@ -182,14 +184,29 @@ async function ensureVoice(segment: Segment) {
   if (existsSync(file)) return file;
   await mkdir(dir, { recursive: true });
 
-  // Long single requests get dropped by the endpoint, so each sentence is its
-  // own request with retries, then the parts are concatenated. Finished
-  // sentences are cached, so a run that hits the rate limit resumes later
-  // instead of starting over.
+  // One request per paragraph keeps the intonation natural; the endpoint drops
+  // requests often, so fall back to sentence-by-sentence with a short gap.
+  try {
+    const whole = await synthesize(segment.narration, path.join(dir, 'whole'), 3);
+    await run(FFMPEG, [
+      '-y', '-i', whole,
+      '-ar', '48000', '-ac', '2', file,
+    ]);
+    console.log(`voice  ${segment.id} (one paragraph)`);
+    return file;
+  } catch {
+    console.log(`voice  ${segment.id} (falling back to sentences)`);
+  }
+
   const parts = segment.narration
     .split(/(?<=[.!?])\s+/)
     .map((part) => part.trim())
     .filter(Boolean);
+
+  const gap = path.join(dir, 'gap.mp3');
+  if (!existsSync(gap)) {
+    await run(FFMPEG, ['-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=mono', '-t', '0.32', gap]);
+  }
 
   const clips: string[] = [];
   for (let index = 0; index < parts.length; index += 1) {
@@ -198,6 +215,7 @@ async function ensureVoice(segment: Segment) {
     const clip =
       existsSync(cached) && statSync(cached).size > 1000 ? cached : await synthesize(parts[index], partDir);
     clips.push(clip);
+    if (index < parts.length - 1) clips.push(gap);
     await wait(1200);
   }
 
@@ -208,23 +226,67 @@ async function ensureVoice(segment: Segment) {
     '-ar', '48000', '-ac', '2', file,
   ]);
 
-  console.log(`voice  ${segment.id} (${clips.length} sentence${clips.length === 1 ? '' : 's'})`);
+  console.log(`voice  ${segment.id} (${parts.length} sentences)`);
   return file;
 }
 
-async function synthesize(text: string, dir: string): Promise<string> {
+/** A warm pad, alternating two chords, generated locally so it is unlicensed-free. */
+async function buildMusic(duration: number) {
+  const am = path.join(SEG, 'pad-am.wav');
+  const f = path.join(SEG, 'pad-f.wav');
+  const make = async (out: string, freqs: number[]) => {
+    await run(FFMPEG, [
+      '-y',
+      ...freqs.flatMap((freq) => ['-f', 'lavfi', '-i', `sine=frequency=${freq}:duration=16`]),
+      '-filter_complex',
+      [
+        '[0:a]volume=0.55[a0]',
+        '[1:a]volume=0.34[a1]',
+        '[2:a]volume=0.22[a2]',
+        '[3:a]volume=0.15[a3]',
+        '[a0][a1][a2][a3]amix=inputs=4:normalize=0,lowpass=f=850,' +
+          'tremolo=f=0.11:d=0.28,aecho=0.8:0.55:150:0.22,afade=t=in:st=0:d=1.2,afade=t=out:st=14.8:d=1.2',
+      ].join(';'),
+      '-ar', '48000', '-ac', '2', out,
+    ]);
+  };
+  await make(am, [110, 164.81, 220, 261.63]);
+  await make(f, [87.31, 130.81, 174.61, 220]);
+
+  const loops = Math.ceil(duration / 32) + 1;
+  const list = path.join(SEG, 'music.txt');
+  const lines: string[] = [];
+  for (let i = 0; i < loops; i += 1) {
+    lines.push(`file '${am.replace(/\\/g, '/')}'`, `file '${f.replace(/\\/g, '/')}'`);
+  }
+  await writeFile(list, lines.join('\n'));
+
+  const out = path.join(SEG, 'music.wav');
+  await run(FFMPEG, [
+    '-y', '-f', 'concat', '-safe', '0', '-i', list,
+    '-t', duration.toFixed(2),
+    `-af`, 'volume=1.45',
+    '-ar', '48000', '-ac', '2', out,
+  ]);
+  return out;
+}
+
+async function synthesize(text: string, dir: string, attempts = 8): Promise<string> {
   const file = path.join(dir, 'audio.mp3');
   let lastError: unknown = null;
   const backoff = [1500, 3000, 6000, 12000, 20000, 30000, 30000, 30000];
 
-  for (let attempt = 0; attempt < backoff.length; attempt += 1) {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
     await rm(dir, { recursive: true, force: true });
     await mkdir(dir, { recursive: true });
 
     const tts = new MsEdgeTTS();
     try {
       await tts.setMetadata(VOICE_NAME, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-      await tts.toFile(dir, text);
+      // The bundled types omit the prosody argument that the runtime accepts.
+      await (
+        tts as unknown as { toFile: (dir: string, text: string, options?: { rate: string }) => Promise<unknown> }
+      ).toFile(dir, text, { rate: VOICE_RATE });
       if (existsSync(file) && statSync(file).size > 1000) return file;
       lastError = new Error('empty audio file');
     } catch (error) {
@@ -413,12 +475,18 @@ async function main() {
     throw new Error(`Picture is ${picture.toFixed(1)}s but narration is ${sound.toFixed(1)}s`);
   }
 
+  const bed = await buildMusic(cursor);
+
   await run(FFMPEG, [
     '-y',
     '-i', silent,
     '-i', narrationTrack,
+    '-i', bed,
+    '-filter_complex',
+    `[1:a][2:a]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95,loudnorm=I=-16:TP=-1.5:LRA=11[a]`,
+    '-map', '0:v', '-map', '[a]',
     '-c:v', 'copy',
-    '-c:a', 'aac', '-b:a', '192k',
+    '-c:a', 'aac', '-b:a', '192k', '-ar', '48000',
     '-shortest',
     '-movflags', '+faststart',
     OUT,
