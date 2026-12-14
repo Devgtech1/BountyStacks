@@ -262,10 +262,32 @@ async function buildMusic(duration: number) {
   await writeFile(list, lines.join('\n'));
 
   const out = path.join(SEG, 'music.wav');
+
+  // A plucked arpeggio in A minor over the pad, plus a soft kick and hats, so
+  // the bed has pulse instead of sitting still. Everything is generated, so
+  // there is nothing to license.
+  const arp =
+    '0.42*sin(2*PI*if(lt(mod(t,1.2),0.3),220,if(lt(mod(t,1.2),0.6),261.63,if(lt(mod(t,1.2),0.9),329.63,440)))*t)*exp(-9*mod(t,0.3))';
+  const kick = '0.85*sin(2*PI*52*t)*exp(-42*mod(t,0.6))';
+  const hats = '0.06*random(1)*exp(-95*mod(t,0.3))';
+
   await run(FFMPEG, [
-    '-y', '-f', 'concat', '-safe', '0', '-i', list,
+    '-y',
+    '-f', 'concat', '-safe', '0', '-i', list,
+    '-f', 'lavfi', '-t', duration.toFixed(2), '-i', `aevalsrc='${arp}':s=48000`,
+    '-f', 'lavfi', '-t', duration.toFixed(2), '-i', `aevalsrc='${kick}':s=48000`,
+    '-f', 'lavfi', '-t', duration.toFixed(2), '-i', `aevalsrc='${hats}':s=48000`,
+    '-filter_complex',
+    [
+      '[0:a]volume=1.15[pad]',
+      '[1:a]volume=0.9,aecho=0.8:0.4:180:0.2[arp]',
+      '[2:a]volume=0.55[kick]',
+      '[3:a]volume=1.0[hats]',
+      '[pad][arp][kick][hats]amix=inputs=4:normalize=0,' +
+        'lowpass=f=5200,volume=0.5,afade=t=in:st=0:d=2.5,' +
+        `afade=t=out:st=${(duration - 3).toFixed(2)}:d=3`,
+    ].join(';'),
     '-t', duration.toFixed(2),
-    `-af`, 'volume=1.45',
     '-ar', '48000', '-ac', '2', out,
   ]);
   return out;
