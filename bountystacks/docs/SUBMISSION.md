@@ -21,7 +21,7 @@ A bounty board where the reward is written in dollars and protected against SOL'
 | Live app | https://bountystacks.vercel.app |
 | Source | https://github.com/Devgtech1/BountyStacks |
 | Program (devnet) | https://explorer.solana.com/address/AyTttQPFM1zaidAF3zMjSAgegrgScLVgr1azxfAoqFgH?cluster=devnet |
-| Demo video | file ready at `docs/demo/demo-video.mp4` (1080p, 2:06, narrated, with a music bed) — upload as **Unlisted**, attach `docs/demo/demo-video.srt` as English subtitles, and paste the link here. `docs/demo/demo-video-captioned.mp4` is the same cut with the captions burned in, for autoplay-muted feeds |
+| Demo video | https://youtu.be/OcLVYpDa4Lw — YouTube Unlisted, 2:06, 1080p, narrated, English subtitles. Captions burned in: `docs/demo/demo-video-captioned.mp4` |
 
 ## Full description
 
@@ -53,10 +53,10 @@ The exact required attribution, **“Powered by Coingecko API”**, is rendered 
 
 ## Checklist before hitting submit
 
-- [ ] Demo video recorded (script: `docs/DEMO_SCRIPT.md`) and link pasted above.
-- [ ] `COINGECKO_API_KEY` added to Vercel Production (optional; the public tier works).
-- [ ] The three demo bounties are still open: https://bountystacks.vercel.app/bounties
-- [ ] The Verify receipt above loads.
+- [x] Demo video recorded (script: `docs/DEMO_SCRIPT.md`) and link pasted above.
+- [x] `COINGECKO_API_KEY` added to Vercel Production (optional; the public tier works).
+- [x] The three demo bounties are still open: https://bountystacks.vercel.app/bounties
+- [x] The Verify receipt above loads.
 
 ## Rule-by-rule check against the listing
 
