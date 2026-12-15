@@ -45,6 +45,10 @@ const VOICE_NAME = 'en-US-AvaNeural';
 const VOICE_RATE = '-5%';
 const FORCE_VOICE = process.argv.includes('--voice');
 const VOICE_ONLY = process.argv.includes('--voice-only');
+/** `--captions` only rewrites the .srt from what is already rendered. */
+const CAPTIONS_ONLY = process.argv.includes('--captions');
+/** `--burn` also writes a copy with the captions drawn into the picture. */
+const BURN = process.argv.includes('--burn');
 /** `--only phone,verify` re-encodes just those segments and reuses the rest. */
 const ONLY = (() => {
   const index = process.argv.indexOf('--only');
@@ -183,6 +187,153 @@ function parseDuration(text: string) {
   if (!match) return Number.NaN;
   return Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
 }
+
+type Cue = { start: number; end: number; text: string };
+
+/** One caption line should not wrap more than twice at 1080p. */
+const CAPTION_WIDTH = 84;
+
+function splitSentences(text: string) {
+  return text
+    .split(/(?<=[.!?])\s+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Breaks a sentence into caption-sized cues. Greedy filling leaves one-word
+ * orphans ("…anyone" / "can check on chain."), so this picks the split that
+ * balances cue lengths and prefers breaking after punctuation.
+ */
+function splitCaption(text: string): string[] {
+  if (text.length <= CAPTION_WIDTH) return [text];
+
+  const words = text.split(/\s+/).filter(Boolean);
+  const count = Math.min(words.length, Math.ceil(text.length / CAPTION_WIDTH));
+  const target = text.length / count;
+
+  const lengths = (from: number, to: number) => words.slice(from, to).join(' ').length;
+  const penalty = (end: number) => {
+    if (end === words.length) return 0;
+    return /[.,;:!?]$/.test(words[end - 1]) ? 0 : 4000;
+  };
+
+  const best: number[][] = Array.from({ length: count + 1 }, () => Array(words.length + 1).fill(Number.POSITIVE_INFINITY));
+  const back: number[][] = Array.from({ length: count + 1 }, () => Array(words.length + 1).fill(-1));
+  best[0][0] = 0;
+
+  for (let k = 1; k <= count; k += 1) {
+    for (let to = k; to <= words.length; to += 1) {
+      for (let from = k - 1; from < to; from += 1) {
+        if (!Number.isFinite(best[k - 1][from])) continue;
+        const length = lengths(from, to);
+        const overflow = length > CAPTION_WIDTH + 20 ? 100000 : 0;
+        const cost = (length - target) ** 2 + penalty(to) + overflow;
+        const total = best[k - 1][from] + cost;
+        if (total < best[k][to]) {
+          best[k][to] = total;
+          back[k][to] = from;
+        }
+      }
+    }
+  }
+
+  const chunks: string[] = [];
+  let at = words.length;
+  for (let k = count; k >= 1; k -= 1) {
+    const from = back[k][at];
+    chunks.unshift(words.slice(from, at).join(' '));
+    at = from;
+  }
+  return chunks;
+}
+
+/**
+ * The voiceover is one paragraph per scene, so the sentence boundaries are not
+ * known explicitly. TTS leaves a real pause between sentences, so the pauses in
+ * the rendered audio are the boundaries. When the pause count does not match the
+ * sentence count (rare: a colon read with no gap), fall back to weighting by
+ * character length.
+ */
+async function sentenceWindows(voiceFile: string, sentences: string[]): Promise<Array<[number, number]>> {
+  const total = await probeDuration(voiceFile);
+
+  let stderr = '';
+  try {
+    const result = await run(FFMPEG, ['-i', voiceFile, '-af', 'silencedetect=noise=-32dB:d=0.14', '-f', 'null', '-'], {
+      maxBuffer: 8 * 1024 * 1024,
+    });
+    stderr = result.stderr;
+  } catch (error) {
+    stderr = (error as { stderr?: string }).stderr ?? '';
+  }
+
+  const starts = [...stderr.matchAll(/silence_start: (-?[\d.]+)/g)].map((m) => Math.max(0, Number(m[1])));
+  const ends = [...stderr.matchAll(/silence_end: ([\d.]+)/g)].map((m) => Number(m[1]));
+
+  const pauses: number[] = [];
+  for (let i = 0; i < Math.min(starts.length, ends.length); i += 1) {
+    const [from, to] = [starts[i], ends[i]];
+    if (to - from < 0.12) continue;
+    if (from < 0.25 || to > total - 0.25) continue;
+    pauses.push((from + to) / 2);
+  }
+
+  if (pauses.length === sentences.length - 1) {
+    const bounds = [0, ...pauses, total];
+    return sentences.map((_, index) => [bounds[index], bounds[index + 1]] as [number, number]);
+  }
+
+  const weights = sentences.map((sentence) => sentence.length);
+  const sum = weights.reduce((a, b) => a + b, 0);
+  let at = 0;
+  return sentences.map((_, index) => {
+    const from = at;
+    at += (weights[index] / sum) * total;
+    return [from, at] as [number, number];
+  });
+}
+
+async function captionsFor(entry: { narration: string; voice: string; start: number }): Promise<Cue[]> {
+  const sentences = splitSentences(entry.narration);
+  const windows = await sentenceWindows(entry.voice, sentences);
+  const cues: Cue[] = [];
+
+  sentences.forEach((sentence, index) => {
+    const [from, to] = windows[index];
+    const chunks = splitCaption(sentence);
+    const weight = chunks.reduce((a, b) => a + b.length, 0);
+    let at = from;
+    chunks.forEach((chunk) => {
+      const span = ((to - from) * chunk.length) / weight;
+      cues.push({ start: entry.start + at, end: entry.start + at + span, text: chunk });
+      at += span;
+    });
+  });
+
+  return cues;
+}
+
+function srtTime(seconds: number) {
+  const ms = Math.max(0, Math.round(seconds * 1000));
+  const pad = (value: number, width: number) => String(value).padStart(width, '0');
+  return `${pad(Math.floor(ms / 3600000), 2)}:${pad(Math.floor(ms / 60000) % 60, 2)}:${pad(Math.floor(ms / 1000) % 60, 2)},${pad(ms % 1000, 3)}`;
+}
+
+async function writeCaptions(cues: Cue[]) {
+  const out = path.join(ROOT, 'demo-video.srt');
+  const body = cues
+    .map((cue, index) => {
+      // A hair of air at the end keeps consecutive cues from touching.
+      const end = cue.end - 0.05;
+      return `${index + 1}\n${srtTime(cue.start)} --> ${srtTime(end > cue.start ? end : cue.end)}\n${cue.text}\n`;
+    })
+    .join('\n');
+  await writeFile(out, body, 'utf8');
+  console.log(`wrote ${path.relative(process.cwd(), out)}  (${cues.length} cues)`);
+  return out;
+}
+
 
 async function ensureVoice(segment: Segment) {
   const dir = path.join(VOICE, segment.id);
@@ -427,6 +578,27 @@ async function encodeAudio(voiceFile: string, duration: number, id: string) {
   return out;
 }
 
+async function burnCaptions(srt: string) {
+  const burned = path.join(ROOT, 'demo-video-captioned.mp4');
+  // libass scales by frame height against a 288-unit script, so 11 here is
+  // roughly 41px on a 1080p frame. BorderStyle=3 draws a solid box.
+  const style =
+    'FontName=Segoe UI,Bold=-1,FontSize=10,PrimaryColour=&H00FFFFFF,' +
+    'OutlineColour=&H26000000,BorderStyle=3,Outline=5,Shadow=0,MarginV=24,Alignment=2';
+  const escaped = srt.replace(/\\/g, '/').replace(/:/g, '\\:');
+  await run(FFMPEG, [
+    '-y',
+    '-i', OUT,
+    '-vf', `subtitles=filename='${escaped}':force_style='${style}'`,
+    '-c:v', 'libx264', '-crf', '19', '-preset', 'medium', '-pix_fmt', 'yuv420p',
+    '-c:a', 'copy',
+    '-movflags', '+faststart',
+    burned,
+  ]);
+  console.log(`wrote ${path.relative(process.cwd(), burned)}`);
+  return burned;
+}
+
 async function main() {
   if (!existsSync(CAPTURE)) throw new Error('Run scripts/demo/capture.ts first');
   if (!existsSync(path.join(RAW, 'cards', 'intro.png'))) throw new Error('Run scripts/demo/cards.ts first');
@@ -443,12 +615,31 @@ async function main() {
     return;
   }
 
+  if (CAPTIONS_ONLY) {
+    const cues: Cue[] = [];
+    let at = 0;
+    for (const segment of SEGMENTS) {
+      const video = path.join(SEG, `${segment.id}.mp4`);
+      const voice = path.join(VOICE, segment.id, 'audio.wav');
+      if (!existsSync(video) || !existsSync(voice)) {
+        console.log(`skip   ${segment.id} (not rendered)`);
+        continue;
+      }
+      cues.push(...(await captionsFor({ narration: segment.narration, voice, start: at })));
+      at += await probeDuration(video);
+    }
+    const srt = await writeCaptions(cues);
+    if (BURN) await burnCaptions(srt);
+    return;
+  }
+
   const mobileReady =
     existsSync(CAPTURE_MOBILE) && existsSync(path.join(RAW, 'cards', 'phone-caption.png'));
   let cursor = 0;
   const videos: string[] = [];
   const audios: string[] = [];
   const timeline: string[] = [];
+  const captionEntries: Array<{ narration: string; voice: string; start: number }> = [];
 
   for (const segment of SEGMENTS) {
     if (segment.kind === 'clip' && !existsSync(segment.file as string)) {
@@ -484,6 +675,7 @@ async function main() {
 
     videos.push(video);
     audios.push(audio);
+    captionEntries.push({ narration: segment.narration, voice: voiceFile, start: cursor });
     timeline.push(`${segment.id.padEnd(9)} video ${actual.toFixed(1)}s  narration ${narration.toFixed(1)}s  starts ${cursor.toFixed(1)}s`);
     cursor += actual;
 
@@ -523,6 +715,13 @@ async function main() {
   ]);
 
   console.log(`\n${timeline.join('\n')}`);
+
+  const cues: Cue[] = [];
+  for (const entry of captionEntries) cues.push(...(await captionsFor(entry)));
+  const srt = await writeCaptions(cues);
+
+  if (BURN) await burnCaptions(srt);
+
   console.log(`\nwrote ${path.relative(process.cwd(), OUT)}  (${cursor.toFixed(1)}s)\n`);
 }
 

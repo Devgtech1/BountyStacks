@@ -1,0 +1,131 @@
+1
+00:00:00,000 --> 00:00:02,808
+A bounty paid in crypto can lose a third of
+
+2
+00:00:02,858 --> 00:00:05,665
+its value before the work is even paid for.
+
+3
+00:00:05,715 --> 00:00:09,410
+BountyStacks fixes that by pricing the reward in dollars.
+
+4
+00:00:10,080 --> 00:00:11,762
+Post a bounty in dollars.
+
+5
+00:00:11,812 --> 00:00:14,764
+Coingecko prices one Solana coin right now,
+
+6
+00:00:14,814 --> 00:00:20,351
+and that quote decides exactly how much is locked on chain before anyone starts.
+
+7
+00:00:20,401 --> 00:00:25,130
+A buffer inside the escrow keeps the payout steady if the price dips.
+
+8
+00:00:29,280 --> 00:00:30,974
+It ships light and dark.
+
+9
+00:00:31,024 --> 00:00:34,931
+The dollar lock reads the same in both: the live rate,
+
+10
+00:00:34,981 --> 00:00:39,620
+the buffer and the full escrow, all before you connect a wallet.
+
+11
+00:00:41,800 --> 00:00:44,022
+Every bounty here is already funded.
+
+12
+00:00:44,072 --> 00:00:49,070
+Three are open right now, and you can search the board or filter it by category.
+
+13
+00:00:50,600 --> 00:00:52,948
+This one is real: fifteen dollars,
+
+14
+00:00:52,998 --> 00:00:56,827
+locked on devnet at the rate quoted when it was posted.
+
+15
+00:00:56,877 --> 00:01:01,052
+One winner takes the whole escrow, submissions stay private,
+
+16
+00:01:01,102 --> 00:01:03,940
+and an empty deadline refunds the poster.
+
+17
+00:01:04,600 --> 00:01:09,910
+The same app on a phone, with Home, Explore, Post and Profile as real tabs.
+
+18
+00:01:09,960 --> 00:01:11,137
+The dollar price,
+
+19
+00:01:11,187 --> 00:01:16,770
+the live rate and the full escrow are all visible before you connect a wallet.
+
+20
+00:01:19,600 --> 00:01:22,915
+Writing the brief is the whole spec: what you want,
+
+21
+00:01:22,965 --> 00:01:25,422
+and the criteria you will judge it by.
+
+22
+00:01:25,472 --> 00:01:28,061
+The quote updates as you set the reward,
+
+23
+00:01:28,111 --> 00:01:31,360
+and the buffer is shown before anything is signed.
+
+24
+00:01:37,600 --> 00:01:38,988
+Name a dollar amount.
+
+25
+00:01:39,038 --> 00:01:40,581
+The quote updates live,
+
+26
+00:01:40,631 --> 00:01:44,808
+and the buffer and the full escrow are shown before you sign.
+
+27
+00:01:44,858 --> 00:01:46,930
+One approval funds it on chain.
+
+28
+00:01:48,960 --> 00:01:51,818
+A Solana program holds the escrow, not us.
+
+29
+00:01:51,868 --> 00:01:53,633
+When the work is accepted,
+
+30
+00:01:53,683 --> 00:02:00,890
+one instruction releases the entire escrow to the winner and writes a receipt anyone can check on chain.
+
+31
+00:02:01,520 --> 00:02:02,905
+BountyStacks.
+
+32
+00:02:02,955 --> 00:02:04,084
+Do a thing.
+
+33
+00:02:04,134 --> 00:02:05,260
+Get paid.
