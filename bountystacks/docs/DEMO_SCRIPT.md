@@ -1,7 +1,25 @@
-# BountyStacks hackathon demo - delivered cut, 1:50
+# BountyStacks hackathon demo - delivered cut, 2:06
 
-The video is generated, not hand-edited: `npm run demo:capture` records the real
-app with Playwright, `npm run demo:voice` narrates it, and `npm run demo:build`
+The video is generated, not hand-edited: the capture scripts record the real app
+with Playwright, `npm run demo:voice` narrates it, and `npm run demo:build` sizes
+every shot to its narration and mixes the bed. Output: `docs/demo/demo-video.mp4`.
+
+| Time | Screen/action | Voiceover |
+|---|---|---|
+| 0:00 | Title card | "A bounty paid in crypto can lose a third of its value before the work is even paid for. BountyStacks fixes that by pricing the reward in dollars." |
+| 0:10 | Landing: hero, $500 example, dollar-lock cards | "Post a bounty in dollars. Coingecko prices one Solana coin right now, and that quote decides exactly how much is locked on chain. A buffer inside the escrow keeps the payout steady if the price dips." |
+| 0:29 | Theme toggle: light to dark and back | "It ships light and dark. The dollar lock reads the same in both: the live rate, the buffer and the full escrow, all before you connect a wallet." |
+| 0:42 | Explore: three funded bounties, search and filters | "Every bounty here is already funded. Three are open right now, and you can search the board or filter it by category." |
+| 0:51 | $15 bounty: criteria, Dollar Lock line, rules | "This one is real: fifteen dollars, locked on devnet at the rate quoted when it was posted. One winner takes the whole escrow, submissions stay private, and an empty deadline refunds the poster." |
+| 1:05 | Phone: real tab navigation at 430px, 2x | "The same app on a phone, with Home, Explore, Post and Profile as real tabs. The dollar price, the live rate and the full escrow are all visible before you connect a wallet." |
+| 1:20 | Post page: typing the brief and criteria | "Writing the brief is the whole spec: what you want, and the criteria you will judge it by. The quote updates as you set the reward, and the buffer is shown before anything is signed." |
+| 1:38 | Post page: $10 reward, live rate, buffer, full escrow | "Name a dollar amount. The quote updates live, and the buffer and the full escrow are shown before you sign. One approval funds it on chain." |
+| 1:49 | Verify: receipt of the real devnet settlement | "A Solana program holds the escrow, not us. When the work is accepted, one instruction releases the entire escrow to the winner and writes a receipt anyone can check on chain." |
+| 2:02 | Outro: URL, devnet disclaimer, attribution | "BountyStacks. Do a thing. Get paid." |
+
+The two wallet approvals are the only beats not in the cut: they need the phone's
+owner to tap the wallet popup. Record Connect -> Publish -> Accept, save it as
+`docs/demo/raw/approval.mp4`, then
 sizes every shot to its narration and mixes the bed. Output:
 `docs/demo/demo-video.mp4`.
 

@@ -98,18 +98,26 @@ const SEGMENTS: Segment[] = [
       'Post a bounty in dollars. Coingecko prices one Solana coin right now, and that quote decides exactly how much is locked on chain before anyone starts. A buffer inside the escrow keeps the payout steady if the price dips.',
   },
   {
+    id: 'theme',
+    kind: 'clip',
+    file: path.join(RAW, 'theme', 'capture.webm'),
+    source: [2, 14.5],
+    narration:
+      'It ships light and dark. The dollar lock reads the same in both: the live rate, the buffer and the full escrow, all before you connect a wallet.',
+  },
+  {
     id: 'explore',
     kind: 'desktop',
     source: [19.2, 28],
     narration:
-      'Every bounty here is already funded. Three are open right now, at fifteen, ten and eight dollars.',
+      'Every bounty here is already funded. Three are open right now, and you can search the board or filter it by category.',
   },
   {
     id: 'bounty',
     kind: 'desktop',
     source: [28, 39.1],
     narration:
-      'This one is real: fifteen dollars, locked on devnet at the rate quoted when it was posted. One winner receives the whole escrow.',
+      'This one is real: fifteen dollars, locked on devnet at the rate quoted when it was posted. One winner takes the whole escrow, submissions stay private, and an empty deadline refunds the poster.',
   },
   {
     id: 'phone',
