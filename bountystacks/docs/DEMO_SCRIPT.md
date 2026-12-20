@@ -79,3 +79,23 @@ bounty ID above for that new one so the video shows your own settlement.
 If Phantom is not available in the recording browser, the whole story still
 reads on screen: Explore (dollar cards), Post (live rate, buffer, escrow),
 the completed bounty page, and the Verify receipt.
+
+## Social teaser (TikTok / Reels / X)
+
+docs/demo/social-teaser.mp4 — 43s, 1080x1920, 30fps, burned captions, its own
+narration and a 112 BPM generated bed. Built by `npx tsx scripts/demo/social.ts`
+from the same real captures, never a mock-up:
+
+| Time | Beat | On screen |
+|---|---|---|
+| 0:00 | Hook | "Your bounty lost a third. It was priced in SOL." |
+| 0:05 | Dollar lock | Crop of the real  bounty card: " locked · 9% price buffer", "Paid  · Price fell 7.3% · still paid in full" |
+| 0:13 | Live quote | Crop of the real escrow panel: , ".00 locked", "0.18 SOL full escrow", Coingecko attribution visible |
+| 0:21 | Theme | Dark-mode landing |
+| 0:25 | Phone | Real 430px mobile capture in a phone frame, bottom tabs visible |
+| 0:32 | Verify | Real devnet receipt: , 0.173 SOL paid, .67 quote, 11% buffer |
+| 0:39 | End card | BountyStacks · "Do a thing. Get paid." · bountystacks.vercel.app · attribution |
+
+The wallet-approval scene is wired in and appears as soon as
+`docs/demo/raw/approval.mp4` exists (same file the long cut uses).
+`docs/demo/social-teaser.srt` is the matching caption track.
