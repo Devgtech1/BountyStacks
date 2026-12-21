@@ -1,71 +1,75 @@
 1
-00:00:00,100 --> 00:00:01,603
-A bounty priced in crypto
+00:00:04,506 --> 00:00:05,234
+So we price
 
 2
-00:00:01,603 --> 00:00:03,347
-can lose a third of its value
+00:00:05,234 --> 00:00:06,095
+it in dollars
 
 3
-00:00:03,347 --> 00:00:04,850
-before you ever get paid.
+00:00:06,095 --> 00:00:06,967
+The number on
 
 4
-00:00:05,500 --> 00:00:07,152
-So we price it in dollars.
+00:00:06,967 --> 00:00:07,705
+the post is
 
 5
-00:00:07,152 --> 00:00:08,581
-The number on the post
+00:00:07,705 --> 00:00:08,644
+the number you
 
 6
-00:00:08,581 --> 00:00:10,010
-is the number you get.
+00:00:08,644 --> 00:00:08,846
+get
 
 7
-00:00:12,900 --> 00:00:14,864
-Coingecko quotes Solana live,
+00:00:10,934 --> 00:00:12,031
+Coingecko quotes
 
 8
-00:00:14,864 --> 00:00:16,556
-and that sets the escrow,
+00:00:12,031 --> 00:00:13,060
+Solana live and
 
 9
-00:00:16,556 --> 00:00:18,046
-with a buffer so a dip
+00:00:13,060 --> 00:00:13,951
+that sets the
 
 10
-00:00:18,046 --> 00:00:19,400
-never eats your pay.
+00:00:13,951 --> 00:00:14,843
+escrow with a
 
 11
-00:00:20,700 --> 00:00:23,240
-Light or dark, it reads the same.
+00:00:14,843 --> 00:00:15,254
+buffer
 
 12
-00:00:25,100 --> 00:00:26,870
-And it runs on your phone.
+00:00:21,649 --> 00:00:22,769
+Light or dark
 
 13
-00:00:31,700 --> 00:00:33,869
-One winner takes the whole escrow,
+00:00:22,769 --> 00:00:23,804
+it reads the
 
 14
-00:00:33,869 --> 00:00:35,208
-with a receipt anyone
+00:00:23,804 --> 00:00:24,149
+same
 
 15
-00:00:35,208 --> 00:00:36,420
-can check on chain.
+00:00:30,220 --> 00:00:31,287
+One winner takes
 
 16
-00:00:39,300 --> 00:00:40,651
-BountyStacks.
+00:00:31,287 --> 00:00:31,687
+it all
 
 17
-00:00:40,651 --> 00:00:41,795
-Do a thing.
+00:00:31,687 --> 00:00:32,749
+Anyone can check
 
 18
-00:00:41,795 --> 00:00:42,730
-Get paid.
+00:00:32,749 --> 00:00:33,678
+the receipt on
+
+19
+00:00:33,678 --> 00:00:34,010
+chain

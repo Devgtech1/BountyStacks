@@ -82,20 +82,28 @@ the completed bounty page, and the Verify receipt.
 
 ## Social teaser (TikTok / Reels / X)
 
-docs/demo/social-teaser.mp4 — 43s, 1080x1920, 30fps, burned captions, its own
-narration and a 112 BPM generated bed. Built by `npx tsx scripts/demo/social.ts`
-from the same real captures, never a mock-up:
+`docs/demo/social-teaser.mp4` — 40.5s (19 bars at 112 BPM), 1080x1920, 30fps,
+burned captions, its own narration and a generated bed, −14 LUFS. Built by
+`npx tsx scripts/demo/social.ts` from the same real captures, never a mock-up.
+The look is a poster in the reference-pin style: deep oxblood, forest and ink
+plates, oversized stacked Arial Black headlines with one lime word, tilted
+sticker pills overlapping the type, and every real capture framed as a tilted
+cream print with a hard shadow. Headlines and stickers pop on the beat, spoken
+captions land in a black pill, and a ticker runs along the bottom.
 
 | Time | Beat | On screen |
 |---|---|---|
-| 0:00 | Hook | "Your bounty lost a third. It was priced in SOL." |
-| 0:05 | Dollar lock | Crop of the real  bounty card: " locked · 9% price buffer", "Paid  · Price fell 7.3% · still paid in full" |
-| 0:13 | Live quote | Crop of the real escrow panel: , ".00 locked", "0.18 SOL full escrow", Coingecko attribution visible |
-| 0:21 | Theme | Dark-mode landing |
-| 0:25 | Phone | Real 430px mobile capture in a phone frame, bottom tabs visible |
-| 0:32 | Verify | Real devnet receipt: , 0.173 SOL paid, .67 quote, 11% buffer |
-| 0:39 | End card | BountyStacks · "Do a thing. Get paid." · bountystacks.vercel.app · attribution |
+| 0:00 | Hook | Oxblood plate: "YOUR BOUNTY LOST 33%." · "-33%" and "PRICED IN SOL" stickers |
+| 0:04 | Dollar lock | "SO PRICE IT IN DOLLARS." · tilted crop of the real bounty card ("Fix a broken link… $8", "Paid $8 · Price fell 7.3% · still paid in full") |
+| 0:11 | Live quote | "COINGECKO QUOTES LIVE." · crop of the real escrow panel ("$10.00 locked", "0.18 SOL", "1 SOL = $56.48 · Powered by Coingecko API") |
+| 0:17 | Steps | "POST. FUND. PAY." · "ONE POST. ONE ESCROW. ONE PAYOUT." |
+| 0:21 | Theme | "LIGHT. DARK." · dark-mode landing card, "LIGHT MODE" / "DARK MODE" stickers |
+| 0:26 | Phone | "RUNS ON YOUR PHONE." · real 430px mobile capture in a tilted cream phone frame, "MOBILE READY" sticker |
+| 0:30 | Verify | "ONE WINNER. FULL ESCROW." · real devnet receipt: $10, 0.173 SOL paid, $57.67 quote, 11% buffer |
+| 0:36 | End card | BOUNTYSTACKS · "DO A THING. GET PAID." · URL pill, QR, Coingecko + devnet disclaimer, "REAL DEVNET" / "NO MOCKUPS" stickers |
 
-The wallet-approval scene is wired in and appears as soon as
-`docs/demo/raw/approval.mp4` exists (same file the long cut uses).
+The wallet-approval beat is not in this cut: there is no approval clip at
+`docs/demo/raw/approval.mp4`, and the Phantom popup cycle could not be captured
+honestly against devnet. The scene is wired in and appears as soon as that
+file exists (same file the long cut uses), adding 2 bars.
 `docs/demo/social-teaser.srt` is the matching caption track.
