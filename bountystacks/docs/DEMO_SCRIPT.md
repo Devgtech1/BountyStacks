@@ -82,9 +82,12 @@ the completed bounty page, and the Verify receipt.
 
 ## Social teaser (TikTok / Reels / X)
 
-`docs/demo/social-teaser.mp4` — 40.5s (19 bars at 112 BPM), 1080x1920, 30fps,
-burned captions, its own narration and a generated bed, −14 LUFS. Built by
-`npx tsx scripts/demo/social.ts` from the same real captures, never a mock-up.
+`docs/demo/social-teaser.mp4` — 45.5s (25 bars at 132 BPM), 1080x1920, 30fps,
+burned captions, a male narration voice (`en-US-AndrewMultilingualNeural` at
++38% rate, with light EQ, compression and room so it reads spoken rather than
+synthetic) and a generated 132 BPM bed, −14 LUFS. Built by
+`npm run demo:social` (`npx tsx scripts/demo/social.ts`, `--voice` to
+regenerate the narration) from the same real captures, never a mock-up.
 The look is a poster in the reference-pin style: deep oxblood, forest and ink
 plates, oversized stacked Arial Black headlines with one lime word, tilted
 sticker pills overlapping the type, and every real capture framed as a tilted
@@ -94,16 +97,24 @@ captions land in a black pill, and a ticker runs along the bottom.
 | Time | Beat | On screen |
 |---|---|---|
 | 0:00 | Hook | Oxblood plate: "YOUR BOUNTY LOST 33%." · "-33%" and "PRICED IN SOL" stickers |
-| 0:04 | Dollar lock | "SO PRICE IT IN DOLLARS." · tilted crop of the real bounty card ("Fix a broken link… $8", "Paid $8 · Price fell 7.3% · still paid in full") |
-| 0:11 | Live quote | "COINGECKO QUOTES LIVE." · crop of the real escrow panel ("$10.00 locked", "0.18 SOL", "1 SOL = $56.48 · Powered by Coingecko API") |
-| 0:17 | Steps | "POST. FUND. PAY." · "ONE POST. ONE ESCROW. ONE PAYOUT." |
-| 0:21 | Theme | "LIGHT. DARK." · dark-mode landing card, "LIGHT MODE" / "DARK MODE" stickers |
-| 0:26 | Phone | "RUNS ON YOUR PHONE." · real 430px mobile capture in a tilted cream phone frame, "MOBILE READY" sticker |
-| 0:30 | Verify | "ONE WINNER. FULL ESCROW." · real devnet receipt: $10, 0.173 SOL paid, $57.67 quote, 11% buffer |
-| 0:36 | End card | BOUNTYSTACKS · "DO A THING. GET PAID." · URL pill, QR, Coingecko + devnet disclaimer, "REAL DEVNET" / "NO MOCKUPS" stickers |
+| 0:04 | Dollar lock | "SO PRICE IT IN DOLLARS." · "LOCKED" / "NO INVOICES" stickers · tilted crop of the real bounty card ("Fix a broken link… $8", "Paid $8 · Price fell 7.3% · still paid in full") |
+| 0:09 | Live quote | "COINGECKO QUOTES LIVE." · "LIVE" / "COINGECKO API" stickers · crop of the real escrow panel ("$10.00 locked", "0.18 SOL", "1 SOL = $56.48 · Powered by Coingecko API") |
+| 0:15 | Steps | "POST. FUND. PAY." · "ONE POST. ONE ESCROW. ONE PAYOUT." · "NO INVOICES" / "NO CHASING" / "NO 30-DAY TERMS" stickers |
+| 0:20 | Wallet sign-in | "CONNECT. SIGN IN." · "PHANTOM OR SOLFLARE" / "NO SIGN-UP" stickers · real composite of the app header and Phantom's popup: wallet chip with **Sign in**, then Phantom's **Sign Message** request (Confirm), then the chip showing **Disconnect** |
+| 0:27 | Theme | "LIGHT. DARK." · dark-mode landing card, "LIGHT MODE" / "DARK MODE" stickers |
+| 0:31 | Phone | "RUNS ON YOUR PHONE." · "HOME. EXPLORE. POST. PROFILE." · real 430px mobile capture in a tilted cream phone frame, "MOBILE READY" sticker |
+| 0:35 | Verify | "ONE WINNER. FULL ESCROW." · real devnet receipt: $10, 0.173 SOL paid, $57.67 quote, 11% buffer · "PAID IN FULL" / "ON-CHAIN" stickers |
+| 0:40 | End card | BOUNTYSTACKS · "DO A THING. GET PAID." · URL pill, QR, "Browse free, no wallet · Powered by Coingecko API · Solana devnet demo · No real money", "REAL DEVNET" / "NO MOCKUPS" stickers |
 
-The wallet-approval beat is not in this cut: there is no approval clip at
-`docs/demo/raw/approval.mp4`, and the Phantom popup cycle could not be captured
-honestly against devnet. The scene is wired in and appears as soon as that
-file exists (same file the long cut uses), adding 2 bars.
-`docs/demo/social-teaser.srt` is the matching caption track.
+The wallet beat is the real Phantom flow, recorded twice in one run by
+`npm run demo:capture:wallet` (`scripts/demo/capture-wallet.ts`) against the
+running app: the app page and the Phantom popup are captured as two videos and
+written to `docs/demo/raw/wallet-clips/` with timings in
+`docs/demo/raw/wallet-timeline.json`. `npm run demo:approval`
+(`scripts/demo/approval.ts`) lays the two recordings on one ink stage and cuts
+them to the three beats above, writing `docs/demo/raw/approval.mp4` — the same
+file the long cut uses. It is the **sign-in** message ("Sign in to BountyStacks
+on Solana Devnet… This signature will not send a transaction"), not an escrow
+funding; the wallet is the throwaway unfunded devnet wallet, so nothing is
+mocked or implied. The wallet scene is wired to appear only when that file
+exists. `docs/demo/social-teaser.srt` is the matching caption track.

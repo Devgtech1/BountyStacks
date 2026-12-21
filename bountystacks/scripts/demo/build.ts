@@ -8,8 +8,9 @@
  * 3. Concatenates title card + segments + optional approval clip + outro, then
  *    muxes the narration.
  *
- * The two wallet approvals cannot be automated, so this script uses
- * docs/demo/raw/approval.mp4 when it exists and skips that beat when it does not.
+ * The funding approval cannot be automated, so this script uses
+ * docs/demo/raw/approval-funding.mp4 when it exists and skips that beat when it
+ * does not. (docs/demo/raw/approval.mp4 is the teaser's Phantom sign-in clip.)
  *
  * Usage:
  *   npx tsx scripts/demo/build.ts            # rebuild with existing audio
@@ -146,9 +147,12 @@ const SEGMENTS: Segment[] = [
       'Name a dollar amount. The quote updates live, and the buffer and the full escrow are shown before you sign. One approval funds it on chain.',
   },
   {
+    // A funding approval, not the sign-in capture the teaser uses: the teaser's
+    // docs/demo/raw/approval.mp4 shows Phantom's sign-in message, so the long
+    // cut must not narrate that clip as "the escrow is funded".
     id: 'approval',
     kind: 'clip',
-    file: path.join(RAW, 'approval.mp4'),
+    file: path.join(RAW, 'approval-funding.mp4'),
     narration:
       'The wallet asks once, for this action only, and the escrow is funded.',
   },

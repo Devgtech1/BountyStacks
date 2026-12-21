@@ -1,17 +1,20 @@
 /**
- * Records the real wallet approvals for the demo clips (Phantom on devnet).
+ * Records a real Phantom sign-in approval on the devnet app for the demo clips.
  *
  * It drives the isolated demo browser profile (a throwaway devnet wallet in
- * `docs/demo/raw/wallet-profile`, loaded into Edge in a temp Edge profile
- * together with the Phantom extension), opens the app, and records:
+ * `docs/demo/raw/wallet-profile`, with the Phantom extension loaded into Edge),
+ * opens the app, and records:
  *
- *   - `wallet-app.webm`    1920x1080  the app page as the approvals happen
- *   - `wallet-phantom.webm` 1920x1080 canvas with the 480x760 Phantom popup
- *                                     in its top-left corner (native pixels)
- * plus `wallet-timeline.json` with the wall-clock marks used to cut them.
+ *   - the app page (1920x1080) as the wallet connects and the header changes
+ *   - the Phantom popup (480x760 viewport, recorded on a 1920x1080 canvas)
+ *     as it unlocks and shows the real "Sign Message" request, then Confirm
  *
- * Nothing is mocked: every signature comes from the Phantom extension and
- * every page is the real app. The throwaway wallet holds no real funds.
+ * plus `wallet-timeline.json` with the wall-clock offsets used to line the two
+ * recordings up. `scripts/demo/approval.ts` turns them into approval.mp4.
+ *
+ * Nothing is mocked: the connection and signature come from the Phantom
+ * extension and every page is the real app. This is the sign-in message (it
+ * sends no transaction); the throwaway wallet holds no real funds.
  *
  * Usage: npx tsx scripts/demo/capture-wallet.ts [baseUrl]
  */
@@ -27,7 +30,15 @@ const PAIRS = path.join(RAW, 'wallet-clips');
 const PHANTOM_PASSWORD = process.env.PHANTOM_PASSWORD ?? 'PhantomDevDemo!42';
 
 const EXT_DIR = (() => {
-  const root = path.join(process.env.LOCALAPPDATA ?? '', 'Google', 'Chrome', 'User Data', 'Default', 'Extensions', 'bfnaelmomeimhlpmgjnjophhpkkoljpa');
+  const root = path.join(
+    process.env.LOCALAPPDATA ?? '',
+    'Google',
+    'Chrome',
+    'User Data',
+    'Default',
+    'Extensions',
+    'bfnaelmomeimhlpmgjnjophhpkkoljpa',
+  );
   const versions = readdirSync(root).sort().reverse();
   for (const version of versions) {
     const dir = path.join(root, version);
@@ -38,68 +49,61 @@ const EXT_DIR = (() => {
 
 type Mark = { label: string; at: number };
 const marks: Mark[] = [];
+const start = Date.now();
 const mark = (label: string) => {
   marks.push({ label, at: Date.now() });
   console.log(`[${((Date.now() - start) / 1000).toFixed(2)}s] ${label}`);
 };
 
-const start = Date.now();
+async function headerButtons(page: Page) {
+  return page.evaluate(() =>
+    Array.from(document.querySelectorAll<HTMLElement>('header button'))
+      .map((b) => ({ text: (b.innerText || '').trim(), disabled: (b as HTMLButtonElement).disabled }))
+      .filter((b) => b.text && b.text !== '◐'),
+  );
+}
 
-async function clickByText(page: Page, re: RegExp, attempts = 40) {
-  for (let i = 0; i < attempts; i += 1) {
-    const hit = await page.evaluate((pattern) => {
-      const rx = new RegExp(pattern, 'i');
-      const nodes = Array.from(document.querySelectorAll<HTMLElement>('button, a, [role="button"]'));
-      for (const el of nodes) {
-        const text = (el.innerText || el.getAttribute('aria-label') || '').trim();
-        const rect = el.getBoundingClientRect();
-        if (!text || !rx.test(text) || rect.width === 0 || rect.height === 0) continue;
-        if ((el as HTMLButtonElement).disabled) continue;
-        return { text, x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
-      }
-      return null;
-    }, re.source);
-    if (hit) {
-      await page.mouse.move(hit.x, hit.y);
-      await page.waitForTimeout(120);
-      await page.mouse.click(hit.x, hit.y);
-      console.log(`   clicked "${hit.text.trim().slice(0, 40)}"`);
-      return hit.text;
+async function clickByText(page: Page, re: RegExp) {
+  const hit = await page.evaluate((pattern) => {
+    const rx = new RegExp(pattern, 'i');
+    const nodes = Array.from(document.querySelectorAll<HTMLElement>('button, a, [role="button"]'));
+    for (const el of nodes) {
+      const text = (el.innerText || el.getAttribute('aria-label') || '').trim();
+      const rect = el.getBoundingClientRect();
+      if (!text || !rx.test(text) || rect.width === 0 || rect.height === 0) continue;
+      if ((el as HTMLButtonElement).disabled) continue;
+      return { text, x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
     }
-    await page.waitForTimeout(250);
-  }
-  throw new Error(`No clickable element matching ${re}`);
+    return null;
+  }, re.source);
+  if (!hit) return null;
+  await page.mouse.move(hit.x, hit.y);
+  await page.waitForTimeout(90);
+  await page.mouse.click(hit.x, hit.y);
+  return hit.text;
 }
 
 async function bodyText(page: Page) {
-  return (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ').trim();
+  return (await page.evaluate(() => document.body.innerText || '')).replace(/\s+/g, ' ').trim();
 }
 
-async function unlockIfNeeded(note: Page) {
-  const pw = note.locator('input[type=password]').first();
-  for (let i = 0; i < 24; i += 1) {
-    if ((await pw.count()) > 0) break;
-    await note.waitForTimeout(250);
-  }
-  if ((await pw.count()) === 0) return;
-
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    try {
-      console.log('   unlock screen:', (await bodyText(note)).slice(0, 90));
-      await pw.click({ timeout: 2000 });
-      await pw.fill(PHANTOM_PASSWORD, { timeout: 2000 });
-      await note.waitForTimeout(350);
-      const btn = note.locator('button', { hasText: /^Unlock$/i }).first();
-      if ((await btn.count()) > 0) await btn.click({ timeout: 2500 });
-      else await note.keyboard.press('Enter');
-      await note.waitForTimeout(1600);
-      if ((await note.locator('input[type=password]').count()) === 0) return;
-    } catch (error) {
-      console.log(`   unlock attempt ${attempt + 1} retry: ${String(error).slice(0, 80)}`);
-    }
+/** Wait for the popup content to mount. Phantom's popup sometimes mounts late
+ *  or blank until its window is sized; a nudge fixes it. */
+async function waitForPopup(note: Page, want: 'unlock' | 'sign') {
+  for (let i = 0; i < 36; i += 1) {
+    const state = await note
+      .evaluate(() => ({
+        password: document.querySelectorAll('input[type=password]').length,
+        buttons: Array.from(document.querySelectorAll('button')).map((b) => (b.innerText || '').trim()),
+      }))
+      .catch(() => ({ password: 0, buttons: [] as string[] }));
+    if (want === 'unlock' && state.password > 0) return;
+    if (want === 'sign' && state.buttons.some((text) => /^Confirm$/i.test(text))) return;
     await note.waitForTimeout(500);
+    if (i === 5) await note.setViewportSize({ width: 480, height: 761 }).catch(() => {});
+    if (i === 9) await note.setViewportSize({ width: 480, height: 760 }).catch(() => {});
   }
-  throw new Error('Phantom stayed locked after 4 unlock attempts');
+  throw new Error(`Phantom popup never showed ${want}: ${(await bodyText(note)).slice(0, 140)}`);
 }
 
 async function main() {
@@ -121,120 +125,128 @@ async function main() {
       '--window-size=1936,1176',
     ],
   });
+  mark('context');
 
   const app = ctx.pages()[0] ?? (await ctx.newPage());
   await app.setViewportSize({ width: 1920, height: 1080 });
   mark('app-open');
   await app.goto(BASE, { waitUntil: 'domcontentloaded', timeout: 60_000 });
-  await app.waitForTimeout(3000);
+  await app.waitForTimeout(2500);
   mark('app-loaded');
 
-  // Make sure the header is in its logged-out state.
-  const connectedAlready = await app.evaluate(() => Boolean((window as unknown as { phantom?: { solana?: { publicKey?: unknown } } }).phantom?.solana?.publicKey));
-  console.log('   phantom reports connected before we click:', connectedAlready);
-
-  // 1. Connect wallet -> picker -> Phantom, unless this browser profile already
-  // holds the connection (Phantom remembers trusted origins, and the header
-  // then shows "Sign in" straight away). On this build connect is silent.
-  const hasSignIn = await app.evaluate(() =>
-    Array.from(document.querySelectorAll<HTMLElement>('button, a, [role="button"]')).some((el) => {
-      const rect = el.getBoundingClientRect();
-      return /^Sign in$/i.test((el.innerText || '').trim()) && rect.width > 0 && rect.height > 0;
-    }),
-  );
-  if (hasSignIn) {
-    console.log('   already connected: header shows Sign in');
-    mark('already-connected');
-  } else {
-    await clickByText(app, /^Connect wallet$/);
-    await app.waitForTimeout(900);
-    const popupPromise = ctx
-      .waitForEvent('page', {
-        timeout: 6000,
-        predicate: (p) => p.url().includes('notification.html'),
-      })
-      .catch(() => null);
-    await clickByText(app, /Phantom/i);
-    mark('clicked-phantom-in-picker');
-    const connectNote = await popupPromise;
-    if (connectNote) {
-      await connectNote.setViewportSize({ width: 480, height: 760 });
-      await connectNote.waitForTimeout(1300);
-      mark('connect-popup-open');
-      console.log('   connect popup:', (await bodyText(connectNote)).slice(0, 140));
-      await unlockIfNeeded(connectNote);
-      await connectNote.waitForTimeout(1200);
-      mark('connect-popup-ready');
-      const connectClosed = connectNote.waitForEvent('close', { timeout: 30_000 });
-      await clickByText(connectNote, /^Connect$/);
-      mark('clicked-connect');
-      await connectClosed;
-    } else {
-      console.log('   connected without a popup');
-      mark('connected-silently');
+  // 1. The provider reconnects an installed wallet on load. Wait for the chip
+  // ("Sign in"), or connect from the picker if this profile has forgotten it.
+  let connected = false;
+  for (let i = 0; i < 40; i += 1) {
+    const buttons = await headerButtons(app);
+    const signIn = buttons.find((b) => /^Sign in$/i.test(b.text));
+    const disconnect = buttons.find((b) => /^Disconnect$/i.test(b.text));
+    const waiting = buttons.find((b) => /Waiting for wallet/i.test(b.text));
+    const connect = buttons.find((b) => /^Connect wallet$/i.test(b.text) && !b.disabled);
+    if (signIn || disconnect) {
+      connected = true;
+      console.log('   wallet chip:', (await app.evaluate(() => (document.querySelector('.wallet-chip') as HTMLElement | null)?.innerText ?? '')).replace(/\n/g, ' | '));
+      break;
+    }
+    if (connect && i > 4) {
+      console.log('   connecting from the picker');
+      await clickByText(app, /^Connect wallet$/);
+      await app.waitForTimeout(900);
+      const picked = await clickByText(app, /Phantom/);
+      console.log('   picker click:', picked ?? '(no picker entry - silent connect)');
+      for (let j = 0; j < 20; j += 1) {
+        await app.waitForTimeout(500);
+        const next = await headerButtons(app);
+        if (next.some((b) => /^(Sign in|Disconnect)$/i.test(b.text))) break;
+      }
+      break;
+    }
+    if (waiting) console.log(`   waiting for wallet (${i + 1})`);
+    await app.waitForTimeout(500);
+  }
+  if (!connected) {
+    const buttons = await headerButtons(app);
+    if (!buttons.some((b) => /^(Sign in|Disconnect)$/i.test(b.text))) {
+      throw new Error(`App never connected to Phantom: ${JSON.stringify(buttons)}`);
     }
   }
-  await app.waitForTimeout(1500);
   mark('connected');
-  console.log('   app chip:', (await bodyText(app)).match(/[A-Za-z0-9]{3,6}…?[A-Za-z0-9]{3,6}.*?SOL.*?(Sign in|Disconnect)/i)?.[0] ?? '(chip not parsed)');
+  await app.waitForTimeout(1500);
 
-  // 2. Sign in -> Phantom popup asking for a signature (gasless).
-  const signPromise = ctx.waitForEvent('page', {
+  // 2. Sign in -> Phantom popup with the real message-signature request.
+  const popupPromise = ctx.waitForEvent('page', {
     timeout: 25_000,
     predicate: (p) => p.url().includes('notification.html'),
   });
-  await clickByText(app, /^Sign in$/);
+  const clicked = await clickByText(app, /^Sign in$/);
+  if (!clicked) throw new Error('No Sign in button on the wallet chip');
   mark('clicked-sign-in');
-  const signNote = await signPromise;
-  await signNote.setViewportSize({ width: 480, height: 760 });
-  await signNote.waitForTimeout(1300);
-  mark('sign-popup-open');
-  console.log('   sign popup:', (await bodyText(signNote)).slice(0, 220));
-  await unlockIfNeeded(signNote);
-  await signNote.waitForTimeout(1400);
-  mark('sign-popup-ready');
-  console.log('   sign popup text:', (await bodyText(signNote)).slice(0, 260));
-  console.log('   sign popup buttons:', await signNote.evaluate(() => Array.from(document.querySelectorAll('button')).map((b) => (b.innerText || '').trim()).filter(Boolean).join(' | ')));
-  const signClosed = signNote.waitForEvent('close', { timeout: 30_000 });
-  await clickByText(signNote, /^(Approve|Confirm|Sign|Sign message|Submit|Continue)$/);
-  mark('clicked-sign');
-  await signClosed;
-  await app.waitForTimeout(1000);
+  const note = await popupPromise;
+  await note.setViewportSize({ width: 480, height: 760 });
+  mark('popup-open');
+  await waitForPopup(note, 'unlock');
+  mark('popup-unlock-ready');
+  // Hold the unlock screen briefly so the take shows the real extension.
+  await note.waitForTimeout(1400);
+
+  const pw = note.locator('input[type=password]').first();
+  await pw.click();
+  await pw.fill(PHANTOM_PASSWORD);
+  await note.waitForTimeout(250);
+  mark('typed-password');
+  await note.locator('button', { hasText: /^Unlock$/i }).first().click();
+  mark('clicked-unlock');
+
+  await waitForPopup(note, 'sign');
+  mark('sign-ready');
+  console.log('   popup says:', (await bodyText(note)).slice(0, 260));
+  // Let the Sign Message request sit on screen for about three seconds.
+  await note.waitForTimeout(3000);
+  mark('confirm-click');
+
+  const closed = note.waitForEvent('close', { timeout: 20_000 }).catch(() => null);
+  await note.locator('button', { hasText: /^Confirm$/i }).first().click();
+  await closed;
+  mark('popup-closed');
+
+  // 3. The app should now show the signed-in state (Disconnect on the chip).
+  for (let i = 0; i < 24; i += 1) {
+    await app.waitForTimeout(400);
+    const buttons = await headerButtons(app);
+    if (buttons.some((b) => /^Disconnect$/i.test(b.text))) break;
+  }
   mark('signed-in');
-  const header = (await bodyText(app)).slice(0, 300);
-  console.log('   app after sign-in:', header.match(/.{0,60}(Sign in|Disconnect).{0,30}/)?.[0] ?? '(no header match)');
-
-  const signVideo = signNote.video();
-  const signPath = signVideo ? await signVideo.path().catch(() => null) : null;
-
-  // 3. Show what signing in unlocks: the post screen.
-  await app.goto(`${BASE}/bounties/create`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
-  await app.waitForTimeout(1500);
-  mark('create-page');
-  await app.mouse.wheel(0, 420);
-  await app.waitForTimeout(2500);
-  mark('create-scrolled');
-  await app.mouse.wheel(0, -420);
-  await app.waitForTimeout(1500);
+  console.log('   app chip after sign-in:', (await app.evaluate(() => (document.querySelector('.wallet-chip') as HTMLElement | null)?.innerText ?? '')).replace(/\n/g, ' | '));
+  await app.waitForTimeout(2200);
   mark('end');
+
   const appVideo = app.video();
+  const popupVideo = note.video();
+  const appPath = appVideo ? await appVideo.path().catch(() => null) : null;
+  const popupPath = popupVideo ? await popupVideo.path().catch(() => null) : null;
   await ctx.close();
-  const appPath = appVideo ? await appVideo.path() : null;
-  console.log('app video:', appPath);
-  console.log('sign popup video:', signPath);
+  mark('closed');
 
   writeFileSync(
-    path.join(RAWS(), 'wallet-timeline.json'),
-    JSON.stringify({ base: BASE, startedAt: start, appVideo: appPath, signVideo: signPath, marks }, null, 2)
+    path.join(RAW, 'wallet-timeline.json'),
+    JSON.stringify(
+      {
+        base: BASE,
+        startedAt: start,
+        appVideo: appPath,
+        popupVideo: popupPath,
+        marks: marks.map((item) => ({ label: item.label, ms: item.at - start })),
+      },
+      null,
+      2,
+    ),
   );
-  console.log('videos in', PAIRS, readdirSync(PAIRS));
-}
-
-function RAWS() {
-  return RAW;
+  console.log('app video:', appPath);
+  console.log('popup video:', popupPath);
+  console.log('files in', PAIRS, readdirSync(PAIRS));
 }
 
 main().catch((error) => {
-  console.error(String(error).slice(0, 700));
+  console.error(String(error).slice(0, 900));
   process.exit(1);
 });

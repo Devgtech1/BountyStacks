@@ -6,7 +6,7 @@
  * plate, oversized stacked Arial Black headlines that pop in line by line,
  * pin-style sticker pills overlapping the type, one lime accent, and the real
  * app framed like a tilted print with a hard shadow. Every cut lands on the
- * 112 BPM grid, spoken captions pop in a bold pill, a ticker runs along the
+ * 132 BPM grid, spoken captions pop in a bold pill, a ticker runs along the
  * bottom, a whoosh marks each cut and a pop marks each card. All footage is
  * the real captured app; nothing is drawn to look like the product.
  *
@@ -16,6 +16,7 @@
  */
 
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
@@ -27,7 +28,7 @@ const require = createRequire(import.meta.url);
 const { MsEdgeTTS, OUTPUT_FORMAT } = require('msedge-tts') as {
   MsEdgeTTS: new () => {
     setMetadata: (voice: string, format: string) => Promise<void>;
-    toFile: (dir: string, text: string, options?: { rate: string }) => Promise<unknown>;
+    toFile: (dir: string, text: string, options?: { rate: string; pitch: string }) => Promise<unknown>;
     close: () => void;
   };
   OUTPUT_FORMAT: { AUDIO_24KHZ_48KBITRATE_MONO_MP3: string };
@@ -54,16 +55,20 @@ const W = 1080;
 const H = 1920;
 const FPS = 30;
 
-const BPM = 112;
+const BPM = 132;
 const BEAT = 60 / BPM;
 const BAR = BEAT * 4;
 
-const VOICE_NAME = 'en-US-AvaNeural';
-/** Snappier than the long-form read; short lines do the rest. */
-const VOICE_RATE = '+8%';
+/** Warm, conversational male read. The lines are written to be spoken, not read. */
+const VOICE_NAME = 'en-US-AndrewMultilingualNeural';
+/** Fast enough to carry every detail inside the cut, still articulated. */
+const VOICE_RATE = '+38%';
+const VOICE_PITCH = '-2Hz';
 const FORCE_VOICE = process.argv.includes('--voice');
-/** A beat of air before each spoken line so the cuts have a pocket. */
-const VO_DELAY = 0.22;
+/** A breath of air before each spoken line so the cuts have a pocket. */
+const VO_DELAY = 0.18;
+/** Room left after the last word so the next cut never clips a consonant. */
+const VO_TAIL = 0.32;
 
 // Poster palette. ASS colours are &HAABBGGRR.
 const LIME = '&H003DFFC6'; // #C6FF3D
@@ -141,7 +146,7 @@ const SCENE_LIST: Scene[] = [
     bars: 2,
     headline: 'YOUR\nBOUNTY\nLOST *33%*.',
     headY: 790,
-    narration: 'Your bounty just lost a third.',
+    narration: 'Your bounty just lost a third — it was priced in SOL.',
     stickers: [
       { text: '-33%', x: 838, y: 705, rot: 9, tone: 'lime', size: 58 },
       { text: 'PRICED IN SOL', x: 300, y: 1178, rot: -6, tone: 'white', size: 50 },
@@ -157,7 +162,7 @@ const SCENE_LIST: Scene[] = [
     cardTop: 680,
     bars: 3,
     headline: 'SO PRICE\nIT IN\n*DOLLARS*.',
-    narration: 'So we price it in dollars. The number on the post is the number you get.',
+    narration: 'So price it in dollars. The post says what you get — locked in escrow before anyone starts.',
     stickers: [
       { text: 'LOCKED', x: 900, y: 374, rot: 8, tone: 'lime', size: 48 },
       { text: 'NO INVOICES', x: 172, y: 384, rot: -6, tone: 'white', size: 42 },
@@ -173,33 +178,42 @@ const SCENE_LIST: Scene[] = [
     cardTop: 680,
     bars: 3,
     headline: 'COINGECKO\nQUOTES\n*LIVE*.',
-    narration: 'Coingecko quotes Solana live, and that sets the escrow, with a buffer.',
+    narration: 'CoinGecko quotes Solana live to set the escrow, plus a buffer — so a dip still pays in full.',
     stickers: [
       { text: 'LIVE', x: 842, y: 520, rot: 8, tone: 'lime', size: 56 },
-      { text: 'COINGECKO API', x: 262, y: 312, rot: -5, tone: 'white', size: 44 },
+      { text: 'COINGECKO API', x: 232, y: 628, rot: -5, tone: 'white', size: 44 },
     ],
   },
   {
     id: 'steps',
     kind: 'card',
     plate: 'green',
-    bars: 2,
+    bars: 3,
     headline: 'POST.\n*FUND*.\nPAY.',
     headY: 800,
     sub: 'ONE POST. ONE ESCROW. ONE PAYOUT.',
     subY: 1280,
-    narration: 'Post it. Fund it. Pay it.',
+    narration: "Post it. Fund it. Pay it. Approve, and you're paid — no invoices, no chasing.",
+    stickers: [
+      { text: 'NO INVOICES', x: 236, y: 1444, rot: -5, tone: 'white', size: 44 },
+      { text: 'NO CHASING', x: 792, y: 1432, rot: 5, tone: 'lime', size: 44 },
+      { text: 'NO 30-DAY TERMS', x: 512, y: 1586, rot: -3, tone: 'white', size: 44 },
+    ],
   },
   {
     id: 'wallet',
     kind: 'clip',
     plate: 'green',
     file: path.join(RAW, 'approval.mp4'),
-    bars: 2,
+    bars: 4,
     cardTop: 690,
-    headline: 'ONE TAP.\n*FUNDED*.',
-    narration: 'One approval in the wallet, and the escrow is funded.',
-    stickers: [{ text: 'ON-CHAIN', x: 838, y: 600, rot: 7, tone: 'lime', size: 46 }],
+    headline: 'CONNECT.\n*SIGN IN*.',
+    narration:
+      'Connect Phantom or Solflare, sign in, approve the message — no email, no account, just your wallet.',
+    stickers: [
+      { text: 'PHANTOM OR SOLFLARE', x: 372, y: 646, rot: -4, tone: 'lime', size: 42 },
+      { text: 'NO SIGN-UP', x: 806, y: 1322, rot: 6, tone: 'white', size: 46 },
+    ],
   },
   {
     id: 'theme',
@@ -212,9 +226,9 @@ const SCENE_LIST: Scene[] = [
     bars: 2,
     headline: 'LIGHT.\n*DARK*.',
     headY: 380,
-    narration: 'Light or dark, it reads the same.',
+    narration: 'Light or dark, the dollar lock reads the same.',
     stickers: [
-      { text: 'LIGHT MODE', x: 262, y: 214, rot: -6, tone: 'white', size: 46 },
+      { text: 'LIGHT MODE', x: 262, y: 174, rot: -6, tone: 'white', size: 46 },
       { text: 'DARK MODE', x: 806, y: 530, rot: 7, tone: 'lime', size: 48 },
     ],
   },
@@ -229,9 +243,9 @@ const SCENE_LIST: Scene[] = [
     headY: 235,
     sub: 'HOME. EXPLORE. POST. PROFILE.',
     subY: 392,
-    narration: 'And it runs on your phone.',
+    narration: 'Home, Explore, Post, Profile — on your phone.',
     noCaptions: true,
-    stickers: [{ text: 'MOBILE READY', x: 768, y: 430, rot: 8, tone: 'lime', size: 46 }],
+    stickers: [{ text: 'MOBILE READY', x: 796, y: 528, rot: 7, tone: 'lime', size: 46 }],
   },
   {
     id: 'verify',
@@ -243,7 +257,7 @@ const SCENE_LIST: Scene[] = [
     cardTop: 680,
     bars: 3,
     headline: 'ONE\nWINNER.\nFULL *ESCROW*.',
-    narration: 'One winner takes it all. Anyone can check the receipt on chain.',
+    narration: 'One winner takes the full escrow, and anyone can check the receipt on-chain.',
     stickers: [
       { text: 'PAID IN FULL', x: 806, y: 652, rot: -5, tone: 'lime', size: 46 },
       { text: 'ON-CHAIN', x: 214, y: 232, rot: -6, tone: 'white', size: 44 },
@@ -253,13 +267,13 @@ const SCENE_LIST: Scene[] = [
     id: 'end',
     kind: 'card',
     plate: 'ink',
-    bars: 2,
+    bars: 3,
     brand: 'BOUNTYSTACKS',
     brandY: 408,
     headline: 'DO A THING.\nGET *PAID*.',
     headY: 640,
-    footnote: 'Powered by Coingecko API  ·  Solana devnet demo  ·  No real money',
-    narration: 'BountyStacks. Do a thing. Get paid.',
+    footnote: 'Browse free, no wallet  ·  Powered by Coingecko API\nSolana devnet demo  ·  No real money',
+    narration: 'BountyStacks. Do a thing, get paid. Browse without a wallet. No real money — devnet.',
     stickers: [
       { text: 'REAL DEVNET', x: 290, y: 1516, rot: -6, tone: 'lime', size: 48 },
       { text: 'NO MOCKUPS', x: 768, y: 1606, rot: 5, tone: 'white', size: 48 },
@@ -296,7 +310,7 @@ async function synthesize(text: string, dir: string, attempts = 8): Promise<stri
     const tts = new MsEdgeTTS();
     try {
       await tts.setMetadata(VOICE_NAME, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-      await tts.toFile(dir, text, { rate: VOICE_RATE });
+      await tts.toFile(dir, text, { rate: VOICE_RATE, pitch: VOICE_PITCH });
       if (existsSync(file) && statSync(file).size > 1000) return file;
       lastError = new Error('empty audio file');
     } catch (error) {
@@ -321,10 +335,12 @@ async function ensureVoice(scene: Scene) {
   const file = path.join(dir, 'audio.wav');
 
   if (FORCE_VOICE) await rm(dir, { recursive: true, force: true });
-  // The rate is part of the cached read: a voice generated at another speed
-  // would not match the timing this build gives the captions.
+  // The line itself, the voice, rate and processing are all part of the cached
+  // read: a clip made from another script or speed would use the wrong words
+  // or the wrong timing for these captions.
   const stamp = path.join(dir, 'meta.txt');
-  const meta = `${VOICE_NAME} ${VOICE_RATE}`;
+  const hash = createHash('sha1').update(scene.narration).digest('hex').slice(0, 12);
+  const meta = `${VOICE_NAME} ${VOICE_RATE} ${VOICE_PITCH} ${hash}`;
   if (existsSync(file) && existsSync(stamp)) {
     const { readFile } = await import('node:fs/promises');
     if ((await readFile(stamp, 'utf8')).trim() === meta) return file;
@@ -334,7 +350,17 @@ async function ensureVoice(scene: Scene) {
   await mkdir(dir, { recursive: true });
 
   const mp3 = await synthesize(scene.narration, dir);
-  await run(FFMPEG, ['-y', '-i', mp3, '-ar', '48000', '-ac', '2', file]);
+  // Give the read a close-mic, spoken feel: clear the rumble, add a little
+  // chest and presence, tighten it with a gentle compressor and a touch of
+  // short room so it sits in the mix instead of sounding like a flat file.
+  const voiceChain =
+    'highpass=f=75,' +
+    'equalizer=f=210:t=q:w=1:g=2,' +
+    'equalizer=f=3100:t=q:w=1.1:g=2,' +
+    'acompressor=threshold=0.12:ratio=2.5:attack=8:release=120,' +
+    'aecho=0.8:0.82:16:0.055,' +
+    'alimiter=limit=0.95';
+  await run(FFMPEG, ['-y', '-i', mp3, '-af', voiceChain, '-ar', '48000', '-ac', '2', file]);
   await writeFile(stamp, meta, 'utf8');
   console.log(`voice  ${scene.id}`);
   return file;
@@ -543,7 +569,10 @@ async function encodeSceneAudio(voiceFile: string, duration: number, id: string)
   const delay = Math.round(VO_DELAY * 1000);
   await run(FFMPEG, [
     '-y', '-i', voiceFile,
-    '-af', `adelay=${delay}|${delay},loudnorm=I=-16:TP=-1.5:LRA=11,apad`,
+    // loudnorm re-times its output through an internal 192k pass; reset the
+    // timestamps before apad or -t trims each scene a few ms short and the
+    // narration track drifts ahead of the beat grid by the end of the cut.
+    '-af', `adelay=${delay}|${delay},loudnorm=I=-16:TP=-1.5:LRA=11,asetpts=N/SR/TB,apad`,
     '-t', duration.toFixed(2),
     '-ar', '48000', '-ac', '2',
     out,
@@ -551,7 +580,7 @@ async function encodeSceneAudio(voiceFile: string, duration: number, id: string)
   return out;
 }
 
-/** 112 BPM: pad, arp, bass, four-on-the-floor kick, claps, hats. Generated locally. */
+/** 132 BPM: pad, arp, bass, four-on-the-floor kick, claps, hats. Generated locally. */
 async function buildMusic(duration: number) {
   const b = (value: number) => value.toFixed(5);
   const pad = `0.5*sin(2*PI*110*t)+0.33*sin(2*PI*164.81*t)+0.22*sin(2*PI*261.63*t)+0.12*sin(2*PI*329.63*t)`;
@@ -719,11 +748,16 @@ function wrapBalanced(text: string, max: number): string[] {
 
 /** Word captions: two or three words per pop, so the eye always has a beat. */
 function captionChunks(sentence: string, maxChars = 18, maxWords = 3): string[] {
-  const words = sentence.replace(/[.!?]+$/, '').split(/\s+/).filter(Boolean);
+  const words = sentence
+    .replace(/[.!?]+$/, '')
+    .replace(/\s*[—–]\s*/g, ', ')
+    .split(/\s+/)
+    .filter(Boolean);
   const chunks: string[] = [];
   let line = '';
   for (const word of words) {
-    const clean = word.replace(/[,;:]+$/, '');
+    const clean = word.replace(/[,;:]+/g, '');
+    if (!clean) continue;
     if (!line) line = clean;
     else if ((line + ' ' + clean).length <= maxChars && line.split(' ').length < maxWords) line += ` ${clean}`;
     else {
@@ -735,7 +769,8 @@ function captionChunks(sentence: string, maxChars = 18, maxWords = 3): string[] 
   return chunks;
 }
 
-const EMPHASIS = /[$]|%|dollars?|coingecko|escrow|buffer|winner|chain|paid|live|locked|full|gas|phone|dip/i;
+const EMPHASIS =
+  /[$]|%|dollars?|coingecko|escrow|buffer|winner|chain|paid|live|locked|full|gas|phone|dip|phantom|solflare|wallet|sign|approve|devnet/i;
 
 type Cue = { layer?: number; start: number; end: number; text: string; style: string; tag?: string };
 
@@ -1129,7 +1164,7 @@ async function main() {
     const narration = await probeDuration(voiceFile);
     narrationCache.set(scene.id, narration);
     const planned = scene.bars * BAR;
-    const needed = VO_DELAY + narration + 0.45;
+    const needed = VO_DELAY + narration + VO_TAIL;
     // Grow in whole bars so every cut still lands on the beat grid.
     const duration = Math.max(planned, Math.ceil(needed / BAR) * BAR);
 

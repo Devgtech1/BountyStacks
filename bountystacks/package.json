@@ -17,8 +17,11 @@
     "demo:capture": "tsx scripts/demo/capture.ts",
     "demo:capture:mobile": "tsx scripts/demo/capture-mobile.ts",
     "demo:capture:form": "tsx scripts/demo/capture-form.ts",
+    "demo:capture:wallet": "tsx scripts/demo/capture-wallet.ts",
     "demo:build": "tsx scripts/demo/build.ts",
     "demo:voice": "tsx scripts/demo/build.ts --voice-only",
+    "demo:approval": "tsx scripts/demo/approval.ts",
+    "demo:social": "tsx scripts/demo/social.ts",
     "test": "anchor test",
     "test:anchor": "anchor test"
   },
