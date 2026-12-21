@@ -61,8 +61,11 @@ const BAR = BEAT * 4;
 
 /** Warm, conversational male read. The lines are written to be spoken, not read. */
 const VOICE_NAME = 'en-US-AndrewMultilingualNeural';
-/** Fast enough to carry every detail inside the cut, still articulated. */
-const VOICE_RATE = '+38%';
+/**
+ * A relaxed, unhurried read. Faster settings (+38%) started to outrun the
+ * picture, so the lines were shortened instead and the voice slowed down.
+ */
+const VOICE_RATE = '+24%';
 const VOICE_PITCH = '-2Hz';
 const FORCE_VOICE = process.argv.includes('--voice');
 /** A breath of air before each spoken line so the cuts have a pocket. */
@@ -146,7 +149,7 @@ const SCENE_LIST: Scene[] = [
     bars: 2,
     headline: 'YOUR\nBOUNTY\nLOST *33%*.',
     headY: 790,
-    narration: 'Your bounty just lost a third — it was priced in SOL.',
+    narration: 'Your bounty just lost a third. Priced in SOL.',
     stickers: [
       { text: '-33%', x: 838, y: 705, rot: 9, tone: 'lime', size: 58 },
       { text: 'PRICED IN SOL', x: 300, y: 1178, rot: -6, tone: 'white', size: 50 },
@@ -162,7 +165,7 @@ const SCENE_LIST: Scene[] = [
     cardTop: 680,
     bars: 3,
     headline: 'SO PRICE\nIT IN\n*DOLLARS*.',
-    narration: 'So price it in dollars. The post says what you get — locked in escrow before anyone starts.',
+    narration: 'Price it in dollars. The post says what you get — locked in escrow before anyone starts.',
     stickers: [
       { text: 'LOCKED', x: 900, y: 374, rot: 8, tone: 'lime', size: 48 },
       { text: 'NO INVOICES', x: 172, y: 384, rot: -6, tone: 'white', size: 42 },
@@ -178,7 +181,7 @@ const SCENE_LIST: Scene[] = [
     cardTop: 680,
     bars: 3,
     headline: 'COINGECKO\nQUOTES\n*LIVE*.',
-    narration: 'CoinGecko quotes Solana live to set the escrow, plus a buffer — so a dip still pays in full.',
+    narration: 'CoinGecko quotes Solana live, plus a buffer — so a dip still pays in full.',
     stickers: [
       { text: 'LIVE', x: 842, y: 520, rot: 8, tone: 'lime', size: 56 },
       { text: 'COINGECKO API', x: 232, y: 628, rot: -5, tone: 'white', size: 44 },
@@ -193,7 +196,7 @@ const SCENE_LIST: Scene[] = [
     headY: 800,
     sub: 'ONE POST. ONE ESCROW. ONE PAYOUT.',
     subY: 1280,
-    narration: "Post it. Fund it. Pay it. Approve, and you're paid — no invoices, no chasing.",
+    narration: "Post it, fund it, pay it. Approve, and you're paid. No invoices, no chasing.",
     stickers: [
       { text: 'NO INVOICES', x: 236, y: 1444, rot: -5, tone: 'white', size: 44 },
       { text: 'NO CHASING', x: 792, y: 1432, rot: 5, tone: 'lime', size: 44 },
@@ -243,7 +246,7 @@ const SCENE_LIST: Scene[] = [
     headY: 235,
     sub: 'HOME. EXPLORE. POST. PROFILE.',
     subY: 392,
-    narration: 'Home, Explore, Post, Profile — on your phone.',
+    narration: 'Home, Explore, Post, Profile. All on your phone.',
     noCaptions: true,
     stickers: [{ text: 'MOBILE READY', x: 796, y: 528, rot: 7, tone: 'lime', size: 46 }],
   },
@@ -267,7 +270,7 @@ const SCENE_LIST: Scene[] = [
     id: 'end',
     kind: 'card',
     plate: 'ink',
-    bars: 3,
+    bars: 4,
     brand: 'BOUNTYSTACKS',
     brandY: 408,
     headline: 'DO A THING.\nGET *PAID*.',

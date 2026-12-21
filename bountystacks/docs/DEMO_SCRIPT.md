@@ -82,10 +82,12 @@ the completed bounty page, and the Verify receipt.
 
 ## Social teaser (TikTok / Reels / X)
 
-`docs/demo/social-teaser.mp4` — 45.5s (25 bars at 132 BPM), 1080x1920, 30fps,
+`docs/demo/social-teaser.mp4` — 47.3s (26 bars at 132 BPM), 1080x1920, 30fps,
 burned captions, a male narration voice (`en-US-AndrewMultilingualNeural` at
-+38% rate, with light EQ, compression and room so it reads spoken rather than
-synthetic) and a generated 132 BPM bed, −14 LUFS. Built by
++24% rate, with light EQ, compression and room so it reads spoken rather than
+synthetic) and a generated 132 BPM bed, −14 LUFS. The lines are written short
+and read at an unhurried pace (+38% outran the picture); the end card holds a
+fourth bar so the CTA and disclaimer land before the cut. Built by
 `npm run demo:social` (`npx tsx scripts/demo/social.ts`, `--voice` to
 regenerate the narration) from the same real captures, never a mock-up.
 The look is a poster in the reference-pin style: deep oxblood, forest and ink
